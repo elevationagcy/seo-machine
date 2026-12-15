@@ -1,0 +1,15 @@
+PASS db store active in footer
+PASS empty db shows friendly empty state
+PASS import wrote exactly one client doc [['clients', 'monetize-brands']]
+PASS three keystrokes -> one debounced write [['clients', 'monetize-brands'], ['clients', 'monetize-brands']]
+PASS downloads.save called from click
+PASS Start enabled once sample resolved
+PASS not_granted: exactly one call, no retry loop
+PASS not_granted: Run/Resume hidden
+PASS not_granted: banner message shown
+PASS no console errors []
+PASS loading state while db is silent
+PASS falls back to localStorage after 10 s, no reload
+PASS no console errors []
+
+13/13 passed

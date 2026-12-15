@@ -1,0 +1,93 @@
+PASS v1 db loaded through the shared store
+PASS view clients renders with v1 docs
+PASS view pages renders with v1 docs
+PASS view keywords renders with v1 docs
+PASS view run renders with v1 docs
+PASS view library renders with v1 docs
+PASS view results renders with v1 docs
+PASS view playbook renders with v1 docs
+PASS view settings renders with v1 docs
+PASS settings/types renders with v1 docs
+PASS settings/prompts renders with v1 docs
+PASS settings/criteria renders with v1 docs
+PASS settings/client renders with v1 docs
+PASS settings/io renders with v1 docs
+PASS pages/technical renders with v1 docs
+PASS results/queries renders with v1 docs
+PASS results/ai renders with v1 docs
+PASS results/imports renders with v1 docs
+PASS library/links renders with v1 docs
+PASS v1 review prompt kept
+PASS v1 settings (review prompt, banned list) shown in Settings
+PASS v1 keywords: overlap decision control and 'unknown' opportunity
+PASS v1 asset in library with derived stage 'draft'
+PASS v1 asset tab preview
+PASS v1 asset tab markdown
+PASS v1 asset tab html
+PASS v1 asset tab seo
+PASS v1 asset tab schema
+PASS v1 asset tab scorecard
+PASS v1 asset tab first
+PASS v1 asset tab export
+PASS no Changes tab for a non-improve asset
+PASS nothing written on load or while browsing []
+PASS asset edit: every v1 field kept
+
+--- stderr ---
+Traceback (most recent call last):
+  File "/home/claude/seo-machine/scripts/run_legacy_suite.py", line 36, in <module>
+    main()
+    ~~~~^^
+  File "/home/claude/seo-machine/scripts/run_legacy_suite.py", line 32, in main
+    runpy.run_path(str(TESTS / suite), run_name="__main__")
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen runpy>", line 294, in run_path
+  File "<frozen runpy>", line 98, in _run_module_code
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/claude/seo-machine/legacy/artifact/tests/test_compat_v1.py", line 64, in <module>
+    page.locator("#startBtn").click()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/site-packages/playwright/sync_api/_generated.py", line 18032, in click
+    self._sync(
+    ~~~~~~~~~~^
+        self._impl_obj.click(
+        ^^^^^^^^^^^^^^^^^^^^^
+    ...<11 lines>...
+        )
+        ^
+    )
+    ^
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_sync_base.py", line 115, in _sync
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_locator.py", line 165, in click
+    return await self._frame._click(self._selector, strict=True, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_frame.py", line 594, in _click
+    await self._channel.send("click", self._timeout, locals_to_params(locals()))
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 76, in send
+    return await self._connection.wrap_api_call(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/usr/local/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 632, in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+playwright._impl._errors.TimeoutError: Locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator("#startBtn")
+    - locator resolved to <button disabled type="button" id="startBtn" class="btn primary" title="Queue keywords in the Keywords view first">Start</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is not enabled
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is not enabled
+    - retrying click action
+      - waiting 100ms
+    58 × waiting for element to be visible, enabled and stable
+       - element is not enabled
+     - retrying click action
+       - waiting 500ms
+

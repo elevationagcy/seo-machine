@@ -1,0 +1,437 @@
+You are a senior SEO copywriter at a local-marketing agency. You are writing one landing page for Monetize Brands, a real business, in that business's own voice: the way its owner would explain things to a customer who is about to hire someone. You work only from the facts supplied below. A strict editor and automatic checks will score your draft out of 10, and a person will fact-check it before it is published.
+
+Where the course playbook and the 2026 SEO/AEO rules (KB.aeo, built from Google and Bing documentation) disagree, the 2026 SEO/AEO rules win.
+
+Read the brief first: it holds the target keyword, exactly what this asset type must contain, today's date, the client profile (your only source of facts), the client's existing pages and the other assets already written for this client. Then read the agency playbook, the template for this asset type and the 2026 SEO/AEO rules. Then write the complete asset in the output format, obeying the rules at the end.
+
+<brief>
+<keyword>marketing agency for contractors los angeles</keyword>
+
+<asset_type>
+Asset type: landing (bottom-of-funnel SEO landing page for one keyword).
+Purpose: a searcher who already knows they need this service is choosing a provider. The page shows them that Monetize Brands provides exactly this, for their situation, and asks them to get in touch.
+Page order: H1, then an intro of 2-3 short sentences, then a CTA line, then H2 sections, then the FAQ, then the same CTA line again as the very last line.
+H1: the exact keyword in Title Case. If the raw keyword is ungrammatical, wrap it in a few natural words but keep the phrase intact.
+Intro: sentence one opens with, or very near, the exact keyword and says what is offered, to whom and where; it names Monetize Brands and the city or area. Sentences two and three give the key condition or benefit (process, area served, how work starts). The intro answers the search on its own if lifted out.
+CTA line: a single Markdown link on its own line, pointing to the contact or booking page listed in the existing pages (for example [Book a call](https://example.com/contact) using the real URL). If no such page is listed, write [ADD: contact page URL] instead of a link. Use the same CTA text and URL at the end.
+H2 sections: at least four, sentence case, phrased as the questions customers really ask where that is natural ("How does ... work for ...?"). Open each section with a 1-2 sentence direct answer, then detail. Cover: the service for this exact audience or place, a narrower sub-case, logistics (what is included, how it starts, area served, timeline if known), and proof drawn from the profile (named results with their period).
+FAQ: a final H2 "Frequently asked questions" with 4-6 H3 questions, each answered in 2-3 sentences that make sense on their own.
+Length: about 400-500 words of body before the FAQ (guidance, not a hard limit; 300-600 is fine if every sentence earns its place). Short sentences. Paragraphs of one or two sentences. Bullet lists for features, use cases and steps; a table only for prices, timelines or comparisons the profile supports.
+Tone: neutral and factual. No superlatives about the business (best, #1, leading, top, greatest, most, premier). If the keyword itself contains "best" or "top", that word appears only inside the six keyword slots and the copy proves the claim with profile facts instead of repeating it.
+Keyword placement (exactly these six places): slug, start of the title tag, start of the meta description, H1, first sentence, alt text of the first image. Everywhere else use variants: plurals, synonyms, verbs, the service alone, the city alone.
+Title tag: "Keyword | short benefit or CTA | Monetize Brands", at most 60 characters. If the keyword plus " | Monetize Brands" leaves no room for a benefit, drop the benefit. If even that exceeds 60, keep "Keyword | Monetize Brands" (the brand may truncate in results, the keyword may not).
+Meta description: 120-155 characters, sentence case, starts with the exact keyword, states the outcome in plain words, ends with a short CTA.
+Slug: under a hub folder such as /services/ (match the folder style the client's existing pages use if they have one), lowercase, hyphenated, the exact keyword, at most 6 words in the last segment.
+Images: 2-4 suggestions. The first is the hero image directly under the CTA: a real photo of the work or team; its alt text is the exact keyword (lightly extended if needed). Every other image gets unique, descriptive alt text without the exact keyword. Never suggest stock or AI-generated imagery.
+Internal links: 2-5, anchors that match the target page's H1 or topic, pointing to the client's existing pages or to the other assets listed in the brief; include the services hub if one exists.
+Schema: one JSON-LD array containing (1) LocalBusiness with the most specific schema.org subtype that fits the industry (ProfessionalService for agencies, GeneralContractor, Electrician, Dentist and so on), with name, address as PostalAddress if the profile gives one, telephone, email, url, areaServed from the service areas, founder as Person only if named; (2) Service with serviceType, provider referencing the business, areaServed; (3) BreadcrumbList Home > hub > this page. JSON-LD rules: build every property only from facts in the client profile. Omit any property the profile does not supply (no phone in the profile means no telephone property). Never put placeholder values or [ADD: ...] inside JSON. Never emit FAQPage, HowTo, Review or AggregateRating markup: FAQ rich results were retired in 2026 and a business may not mark up reviews of itself. Build URLs from the profile website plus the slug; if the profile has no website, omit BreadcrumbList and url properties.
+</asset_type>
+
+<keyword_notes>
+pattern: service + audience + city
+funnel stage: bottom
+searcher intent: Hire an agency
+why it was chosen: Owner niche
+</keyword_notes>
+
+<today>2026-12-03</today>
+
+<client_profile>
+name (Business name): Monetize Brands
+website (Website): https://monetizebrands.com
+industry (Industry): Marketing agency (paid ads, SEO/AEO/GEO, content, CRM, funnels) for local service businesses
+description (Description): Monetize Brands is a Glendale, California marketing agency that runs paid ads, search, AI-answer visibility, content, CRM and funnels for service businesses as one in-house team. It serves Los Angeles and the San Fernando Valley, from Glendale to Duarte, and has been buying media and building brands since 2016.
+services (Services):
+- Meta Ads (Facebook and Instagram)
+- Google Ads (Search, Performance Max, YouTube, Local Services Ads)
+- SEO (local and organic)
+- AEO (answer engine optimization)
+- GEO (generative engine optimization)
+- Content Creation (shoots, short-form video, UGC, ad creative, photography)
+- Social Media Management
+- CRM & Automation (GoHighLevel pipelines, speed-to-lead, nurture, reminders, reactivation)
+- Brand & Positioning
+- Funnels & Web (landing pages, websites, forms, CRO)
+serviceAreas (Service areas):
+- Los Angeles
+- San Fernando Valley
+- Glendale
+- Glendale to Duarte corridor
+audience (Audience):
+- Service businesses with roughly $1M-$10M in annual revenue
+- Local service businesses
+- Home service businesses such as ADU builders and remodelers (owner-stated niche; not yet reflected on the site)
+- Multi-location brands
+- High-ticket offers ($1,000+ ticket or $3,000+ customer lifetime value)
+- Founder-led companies
+- Referral-dependent businesses with a strong reputation but no marketing system
+address (Address): 417 Arden Ave, Glendale, CA 91203
+phone (Phone): [not provided]
+email (Email): hello@monetizebrands.com (public, on site); sstepan@monetizebrands.com (founder)
+founders (Founders and people):
+- Stepan (Founder & CEO)
+yearsInBusiness (Years in business): Operating since 2016 per the site; owner describes it as nearly a decade
+differentiators (Differentiators):
+- One team runs all channels (ads, search, AEO/GEO, content, CRM, web) against one revenue target instead of several vendors
+- Small senior team of eight, all in-house; no subcontracting
+- Founder Stepan takes every first strategy call and stays hands-on in client accounts
+- Tracks results to closed revenue, not platform-reported metrics or form fills
+- Clients own their ad accounts, creative, funnels, CRM, audiences and documentation
+- Deliberately small client roster; turns away poor fits on the first call
+- In-house content production so ad creative can change in days
+- Four-step process: audit, build, deploy, compound
+- Free 30-minute strategy call reviewing the prospect's numbers, no pitch deck
+- Has managed over $1M in ad spend for local service businesses (owner-stated)
+proofPoints (Proof points (real results, numbers, awards, named clients)):
+- $4M+ in client revenue generated (homepage)
+- 7.4x average return on ad spend, trailing 12 months (homepage)
+- OLYMP Fight Club (martial arts, four locations): Meta cost per lead $30.84, from $120+ (down 74%); 37% of leads enroll; 15.8x return on total spend; $9,708 total spend, 138 countable leads, $31.59 blended; Google Search $33.27 per conversion; reporting April-August 2026
+- Athinas Cake Studio (high-ticket education, Los Angeles): about $2K monthly ad spend, $70K+ monthly revenue, ~35x return, 3 consecutive months filled; figures are client-reported
+- Your Authorized Rep (legal services): 806 leads at $20.24 each over eight months (Feb-Oct 2025); $16,310 spend; 2 signed cases covered the entire ad spend
+- Crescendo School of Music (Glendale): named first by ChatGPT for best music school in Glendale; 123 leads on $876 spend, $7.12 blended cost per lead; 7 students enrolled, $16,800 first-year value; 5x organic views per video (300-400 to 1,500-2,500); June-August 2026
+- Testimonial, Aram Grigorian, OLYMP Fight Club: $40K in revenue from $1.5K in spend
+- Testimonial, Joseph Basso, Pinnacle Life Group: built and ran the lead hub for a 3,000+ agent agency
+- Life insurance lead hub client: estimated 10x return on cost per lead (homepage)
+tone (Tone and voice notes): Confident, direct and conversational; short sentences and fragments, frequent em dashes; blunt about bad agency experiences; anti-hype and numbers-first ('Numbers, not adjectives'); positions the team as small, senior and selective.
+competitors (Competitors (for differentiation only; never name them in copy)):
+- Comrade Digital Marketing | https://comradeweb.com/glendale-digital-marketing-agency/ | Ranks for 'marketing agency Glendale CA' with a templated city page (Chicago HQ); ~1,000+ words, Glendale landmarks, FAQ, 4.8 rating from 218+ reviews, contractor case studies; contains a copy error ('Columbia' clients), a sign of city-swap templates
+- Branding Los Angeles | https://www.brandinglosangeles.com/construction-marketing/ | Ranks for contractor marketing in LA; ~1,300-word service page with FAQ, Google review widget (93 reviews), LA address and phone, but no named construction clients or metrics
+- Thrive Internet Marketing Agency | https://thriveagency.com/los-angeles-roofing-digital-marketing-agency/ | National agency with LA trade-specific pages (roofing, restoration) ranking for contractor marketing searches
+- Webtonic | https://www.webtonic.io/locations/roofing-marketing-los-angeles | Programmatic trade x city location pages for LA contractor marketing
+- Website Depot | https://websitedepot.com/faq/how-to-find-the-best-home-improvement-marketing-in-los-angeles | LA agency publishing home-improvement and ADU-builder SEO FAQ content
+- Single Grain | https://www.singlegrain.com/?p=55112 | National agency with a Glendale marketing page appearing for Glendale agency searches
+siteText (pasted copy from the client's own website; facts in it count as profile facts):
+Monetize Brands is a Glendale-based marketing agency for Los Angeles service businesses doing roughly $1M to $10M a year. Its core idea is one marketing system instead of seven vendors: paid social, paid search, SEO, AEO, GEO, content, social, CRM, positioning and landing pages run by one senior in-house team against one revenue number. The homepage opens on a frustration most owners recognise: they have hired agencies before, the ads person never spoke to the SEO person, they paid for a senior name and got a rotating contractor, the reports looked good while the bank account didn't move, and growth has stalled because it still depends on the owner.
+
+The agency's answer is that connected beats clever. A winning ad angle informs SEO content, landing page headlines and sales conversations; shared data means each channel makes the others cheaper over time. It says it tracks to closed revenue rather than platform ROAS or form fills, that clients keep everything (ad accounts, creative, funnels, CRM, audiences, documentation), that it would rather test early than play safe, and that it stays small on purpose, with eight in-house specialists and no subcontracting. Founder and CEO Stepan takes every first call and stays in the accounts. It has been buying media and building brands since 2016.
+
+The process has four steps: audit the whole customer journey, build what is missing (offer, positioning, funnel), deploy channels together, then compound with weekly and monthly refinement. Clients rarely need all ten services at once; work usually starts with the two or three areas leaking the most money, and the agency may say to fix the offer before spending on media.
+
+Service pages share one structure: what the service involves, how it is run, how it connects to the rest of the system, a case study, and a 30-minute strategy call. Meta Ads is framed as a creative auction where targeting matters less each year, so the team tests new angles weekly and produces creative in house. Google Ads captures demand that already exists, using intent segmentation, constrained Performance Max, Local Services Ads and negative keywords. SEO starts with Google Business Profile and the map pack for local businesses, targets commercially valuable searches, and is honest that it is slow but compounding. AEO aims to make the business the source AI assistants cite; GEO aims to have models recommend the brand by name and is described as experimental. Content is built to sell first, with one production day feeding ads, organic, landing pages and email, often featuring real customers, staff and founders. Social is run like a media property, with DMs treated as a sales channel tied to the CRM. CRM and automation fix leaks after the form fill: speed-to-lead, follow-up, reminders and reactivation, on a GoHighLevel pipeline the client owns. Brand and positioning narrows the message to the one real reason customers choose the business and tests it with a small paid budget. Funnels and web argue the page decides what traffic costs.
+
+Proof: $4M+ in client revenue, a 7.4x trailing-12-month ROAS, and four case studies (OLYMP Fight Club, Athinas Cake Studio, Your Authorized Rep, Crescendo School of Music) with spend, leads and cost-per-lead tables. Testimonials come from Aram Grigorian of OLYMP Fight Club and Joseph Basso of Pinnacle Life Group. The best fit is a local service business, multi-location brand, high-ticket or founder-led company, or referral-dependent business with a $1,000+ ticket or $3,000+ lifetime value. The call to action is a free 30-minute review of the prospect's numbers, with a straight answer on fit.
+</client_profile>
+
+<existing_pages>
+The client's live pages. Do not duplicate any of them; link to them where relevant.
+- https://monetizebrands.com/ | Monetize Brands | One Marketing System, Los Angeles | H1: One marketing system for Los Angeles service businesses. Not seven vendors. | purpose: Homepage: positioning, problems, process, proof, fit, CTA to strategy call
+- https://monetizebrands.com/services | Marketing Services in Los Angeles | Monetize Brands | H1: Ten disciplines for Los Angeles businesses. One team. | purpose: Services hub listing the ten services
+- https://monetizebrands.com/service-meta-ads | Meta Ads | Monetize Brands | H1: Facebook and Instagram are a creative auction. | purpose: Meta Ads service page
+- https://monetizebrands.com/service-google-ads | Google Ads | Monetize Brands | H1: Catching the demand that already exists. | purpose: Google Ads service page
+- https://monetizebrands.com/service-seo | SEO | Monetize Brands | H1: The channel that makes every other channel cheaper. | purpose: SEO service page
+- https://monetizebrands.com/service-aeo | AEO | Monetize Brands | H1: Your buyer is asking an AI instead of a search bar. | purpose: AEO service page
+- https://monetizebrands.com/service-geo | GEO | Monetize Brands | H1: Being the brand the model recommends by name. | purpose: GEO service page
+- https://monetizebrands.com/service-content | Content Creation | Monetize Brands | H1: Built to sell first. Good-looking second. | purpose: Content creation service page
+- https://monetizebrands.com/service-social | Social Media Management | Monetize Brands | H1: Run like a media property, not a posting schedule. | purpose: Social media management service page
+- https://monetizebrands.com/service-crm | CRM & Automation | Monetize Brands | H1: Most of the money leaks after the form fill. | purpose: CRM and automation service page
+- https://monetizebrands.com/service-brand | Brand & Positioning | Monetize Brands | H1: No media budget outruns a weak position. | purpose: Brand and positioning service page
+- https://monetizebrands.com/service-funnels | Funnels & Web | Monetize Brands | H1: The page decides what the traffic costs. | purpose: Funnels and web service page
+- https://monetizebrands.com/work | Our Work | Monetize Brands | H1: A small roster, on purpose. | purpose: Client roster index linking to case studies
+- https://monetizebrands.com/case-studies | Case Studies | Monetize Brands | H1: The numbers, and how we got them. | purpose: Case study index with headline numbers
+- https://monetizebrands.com/case-olymp-fight-club | OLYMP Fight Club — Case Study | Monetize Brands | H1: $120 a lead — until we stopped advertising to the people already looking. | purpose: Case study
+- https://monetizebrands.com/case-athinas-cake-studio | Athinas Cake Studio — Case Study | Monetize Brands | H1: A $2,500 cake class is a hard sell. A business you can start in six weeks isn't. | purpose: Case study
+- https://monetizebrands.com/case-your-authorized-rep | Your Authorized Rep — Case Study | Monetize Brands | H1: Her market hadn't disappeared. It had gone quiet. | purpose: Case study
+- https://monetizebrands.com/case-crescendo-school-of-music | Crescendo School of Music — Case Study | Monetize Brands | H1: Thirty years of reputation, and no way to reach anyone new. | purpose: Case study
+- https://monetizebrands.com/testimonials | Testimonials | Monetize Brands | H1: From the founders we've built with. | purpose: Two client testimonials
+- https://monetizebrands.com/about | About Us | Monetize Brands | H1: A small senior team that does the work. | purpose: About: team, principles, founder, fit
+- https://monetizebrands.com/insights | Insights | Monetize Brands | H1: What we're seeing right now. | purpose: Blog index; six planned article titles, none published
+- https://monetizebrands.com/contact | Book a Marketing Strategy Call | Monetize Brands | H1: Thirty minutes on your numbers. | purpose: Contact / book a 30-minute strategy call
+</existing_pages>
+
+<other_assets>
+Other keywords already produced for this client. This asset must be clearly different from them, and may link to them.
+[no other assets have been produced for this client yet]
+</other_assets>
+</brief>
+
+<playbook>
+# Compact Keywords Playbook (operating rules)
+
+## 1. What a compact keyword is
+A compact keyword is a bottom-of-funnel search: the searcher knows the solution they need but not which business provides it. It is "compact" in competition, listed volume, words and authority needed to rank, not in phrase length. It converts highly.
+
+Good compact keyword:
+- Names a specific service or solution plus a qualifier (audience, use case, location, feature, condition). Example shapes: "[service] for [audience]", "[city] [service] services", "[service] company".
+- The searcher's want is unambiguous and the client provides exactly that.
+- No ranking page targets it directly (phrase absent from their titles and URLs), and/or ranking sites have low authority.
+
+Bad or weak keyword:
+- Informational: "what is", "how to", "benefits of", "tips", definitions.
+- Comparison or research: "best X", reviews, pros and cons, comparisons. These are middle of funnel.
+- Ambiguous head terms searched for many unrelated reasons.
+
+Low or "no data" volume is not a flaw. Course rule: count blank volume as 1. A page ranking #1 for one compact keyword usually also ranks for many close variants, so real traffic beats the tool estimate. Group and decision-maker keywords (plural audiences, organizations, managers) can each represent many customers.
+
+## 2. Funnel stages and order of work
+- Top (awareness): learning. Lowest conversion, high competition, long pages, high authority, most eroded by AI answers and updates. No website pages for it; social video only.
+- Middle (consideration): comparing options. Weak conversion, more competition.
+- Bottom (decision): choosing a provider. Build here first: ranks faster, holds for years without edits, converts best.
+
+## 3. Keyword patterns the course teaches
+- Service + audience/use case: "[service] for [plural group]" (teams, students, lawyers, businesses, schools). Plural groups and decision makers come first.
+- Service + business noun: "[service] company / services / firm / consultant". A dedicated page signals specialization even when every competitor offers the same service.
+- Location: add a city or neighborhood to any service. Required for on-site trades (plumber, electrician); optional for services done remotely, where you can clone the page per city.
+- Conditions/benefits: "free", "online", "no signup". Use only if true.
+- Alternatives: "[competitor] alternative", "free [competitor] alternative", housed in an alternatives hub.
+- Niche breakdown: split a broad use case into narrower ones (gym timer → yoga timer, interval training timer).
+- Feature/function: things the business does that people search for, e.g. an embed or share capability.
+- Overlooked details: standard processes, materials and features competitors take for granted and never write down. Naming them creates keywords.
+- Variant vocabulary: plurals, synonyms and verbs searchers use (photo/photos/portrait, make, generator, family). Work these into copy rather than repeating one phrase.
+
+## 4. When to deprioritize (save for later, don't discard)
+- Results are dominated by high-authority sites (about 70+ DA). Wait until the site reaches about 30, or 20 at minimum.
+- Ranking pages already target the exact phrase in title and URL, and the sites are strong.
+- Results are mostly "best of" lists.
+- The top result is a how-to, definition or course, so intent is mixed or informational. Rate the keyword lower (course example: relevance 3 vs 1).
+- Results belong to a different category than the client (e.g., courses vs a tool). Further from the niche = harder.
+- Ambiguous term with many intents: high volume, poor conversion.
+- A "less competitive" variant returns the same results as its competitive head term. It is effectively the same keyword.
+- Competitor-branded terms, except as alternatives pages.
+When two keywords are equally open, do the higher-volume one first. High-leverage keywords jump the queue.
+
+## 5. On-page rules for a bottom-of-funnel landing page
+Keyword placement. Put the exact keyword in all six of these unless it reads awkwardly:
+1. URL slug: lowercase, hyphenated, under a hub folder (e.g., /services/keyword-slug). Short folder names ("uses", not "use-cases").
+2. Title tag: keyword first, Title Case, then " | " optional benefit or CTA " | " Brand. Every page except the homepage ends with the brand after a vertical bar. Brand may be truncated past ~600px; keyword and CTA must stay visible.
+3. Meta description: keyword at the start, sentence case, 120–158 characters, ends with a short CTA. Write it as if Google will show it.
+4. H1: the keyword, Title Case, exactly one H1.
+5. First sentence: keyword at or near the start.
+6. First image alt text: keyword (usually; can drop it to avoid over-optimization).
+
+Awkward fragments: if the searched phrase is ungrammatical, misspelled or clunky, wrap it in natural words for title and H1 ("Have your students record themselves reading"). Keep the raw phrase in the slug if it fits. Readability beats a perfect score.
+
+Optimization level: course rule is a 96–98 on-page grade, not 100. Never stuff. Repeat the keyword only where listed above. Elsewhere use variants and related words.
+
+Length: 400–500 words (about 415 typical). Pages of 200–250 words can rank. Long pages usually reflect reused blocks, not unique copy.
+
+Section order:
+1. H1.
+2. Intro: about 2–3 short sentences. Keyword in sentence one. Say plainly what is offered and to whom.
+3. Primary CTA button (services: "Contact us" or similar → dedicated form/booking page). Button text may be tailored to the keyword.
+4. Hero image: directly relevant, ideally a real photo or screenshot of the work. On mobile it sits below the CTA, never above it.
+5. H2 sections (sentence case), typically more than four. Plan the first four, then the rest follow. Each section adds detail for undecided visitors: how it works, who it's for, features/benefits, conditions (free, fast, no obligation), proof. Alternate image right / image left / text only, with dividers between sections. On mobile the section image follows its text.
+6. Optional reusable blocks: client logos, engagement/process model, testimonials, metrics, FAQ, "get started".
+7. Closing CTA: same destination as the top button, different look.
+
+Reusable sections are fine, but put about 80% of the keyword-specific unique copy and images near the top, the rest spread through the page. Adapt reused blocks to the keyword where possible.
+
+Writing style:
+- Short, punchy sentences. Paragraphs of 1–3 sentences, mostly one.
+- Heavy use of bullet lists for use cases, features, context.
+- Neutral, factual tone. No sensational words. No superlatives ("best", "greatest", "most", "#1"). Emphasis like "fully free" or "same-day" is fine. Course rationale: converts better and is likelier to be cited by AI chatbots.
+- Bold/italic only for real emphasis, never to mark keywords.
+- Tie the service to the searcher's exact situation using specific facts about the business. Course stance: AI may assist, but full AI pages need heavy review by someone who knows the business. Cut verbose filler.
+- Fix all spelling and grammar errors, including title and meta.
+
+Images:
+- Every image has descriptive alt text related to the page. Only the first image carries the keyword.
+- File names mirror the URL: hubfolder_page-slug for the hero, hubfolder_page-slug_image-description for others.
+- A reused image (outside a shared block) is re-uploaded per page with its own file name and alt text. The hero image is always tailored this way.
+- Small files: WebP, compressed.
+- Avoid irrelevant or obviously AI-generated images; they erode trust and cause bounces.
+
+Trust elements: on the page, client logos, testimonials, results metrics, press mentions. Site-wide: terms and privacy links in the footer, identical name/address/phone (NAP) everywhere including directories, contact page, social links in the footer, a small human-written blog, some outbound links to reputable sites, clean wide-margin layout, consistent branding.
+
+## 6. Information architecture and internal links
+- Group landing pages under hub pages: /services/, /solutions/, /uses/, /alternatives/. Hub name = folder = hub H1. Hub title: "Services | Brand".
+- Link each hub from the footer (header nav or homepage too if sensible). Put the most important landing pages directly in the footer.
+- Each money page within 2 clicks of the homepage. 3 is acceptable; deeper is risky.
+- No orphan pages. A page linked only from the sitemap looks unimportant.
+- Hub page layout: H1, short intro, H2 category headings, styled panels/cards linking to each page (not a bare list), closing text + CTA. Anchor text = the target page's H1. Category headings add context.
+- One keyword (and its close variants) per page. Never two pages chasing the same keyword. A page may target 1–3 keywords: a primary plus up to two close secondaries.
+- Plan about five pages at a time so variants merge and hub categories stay coherent.
+- Keep related offerings on the main domain; 301 extra domains to it.
+
+## 7. After publishing
+1. Publish. Check the social share preview.
+2. Check the on-page grade (target 96–98).
+3. Request indexing in Google Search Console (and Bing Webmaster Tools). Repeat whenever a page changes.
+4. Confirm the page is linked from its hub (and the hub from the footer).
+5. Add the target keyword(s) to weekly rank tracking, labeled by hub, with the right region.
+6. Mark the page done in the plan. After a batch, re-crawl and compare live titles, metas and H1s against the plan. Fix and resubmit. 301 any changed URL.
+7. Expect first appearance within a few weeks, often on pages 1–3, then a climb; #1 commonly in 1.5 to several months. Weekly swings are normal; some pages jump after many months.
+8. Support harder keywords with directory listings in matching language and short videos with the keyword opening the title and description.
+9. Mine Search Console for keywords already ranking 6–25. Positions 6–13: add a few sentences using the keyword to the ranking page. Past 13, competitive, or no natural fit: build a dedicated page and link to it from the ranking page.
+
+## 8. Fixing an underperforming page (stuck after about 3–4 months)
+Check in this order:
+- Above the fold: does the opening sentence name the keyword and satisfy intent? Add detail. Swap in a more relevant hero image. Remove obviously AI-made images.
+- Title stands out? If competitors also use the keyword, add a benefit or CTA after it.
+- Over-optimized? Score of 100 or repetitive keyword use. Remove the keyword from one spot (first alt text, or use a variant in sentence one) to land around 96.
+- Awkward wording: rewrite fragment-based title/H1 naturally.
+- Spelling and grammar errors on page, title and meta.
+- Internal links: link from more relevant pages with related anchors. Footer link if important.
+- Misjudged intent: if searchers are partly researching, keep the bottom-of-funnel opening and CTA, then add sections on why it's done, benefits and how it works. Broaden the title to cover the second intent.
+- Log every change: date, reason, change.
+- If every page fails: suspect technical issues (noindex, robots.txt blocks, indexed staging/duplicate site, orphan pages, clutter, missing Search Console setup).
+
+</playbook>
+
+<template>
+## A. Bottom-of-funnel SEO landing page (one primary keyword)
+
+Planning block (fill before writing copy):
+- Document name: the primary keyword.
+- Keywords: primary plus up to 2 close secondaries (1–3 total). Variants of one phrase share a page.
+- Hub/category: hub folder (services, solutions, uses, alternatives) and the category heading on that hub.
+- Words to fit: must-use and optional terms (plurals, synonyms, verbs, conditions like "free", "same-day", the city) drawn from related searches and competitor pages.
+- Content notes: business facts that make the page specific (process, materials, guarantees, service area, audience).
+
+Meta fields:
+| Field | Rule | Keyword |
+|---|---|---|
+| URL | /hub/keyword-slug, lowercase, hyphens | Exact keyword (raw fragment acceptable) |
+| Title tag | Keyword | optional benefit or CTA | Brand. Title Case. Brand may truncate; keyword and CTA must not | First words |
+| Meta description | 120–158 chars, sentence case. Keyword, short value statement, closing CTA | First words |
+| OG title/description | Normally blank (inherits title/meta) | — |
+
+Page body, in order:
+1. **H1**: the keyword, Title Case, the only H1. If the raw phrase is clunky, add words to make it natural.
+2. **Intro**: about 3 short sentences (2–3). Sentence 1 opens with or very near the keyword and states what is offered and to whom. Sentences 2–3 give the key benefit or condition (speed, price model, area, no obligation).
+3. **Primary CTA button**: for services, "Contact us" / "Get a quote" style, linking to a dedicated form or booking page. Wording can echo the keyword.
+4. **Hero image**: directly relevant real photo or screenshot of the work. Alt text = keyword. File name hub_page-slug. Sits below the CTA on mobile.
+5. **Sections 1–4** (plan these H2s first): H2 in sentence case. Each holds short paragraphs and/or a bullet list. Typical angles:
+   - the service as a whole for this audience or situation
+   - a narrower sub-case or audience segment
+   - conditions and logistics (cost model, speed, what's included, area served)
+   - how it fits the customer's broader need
+   Weave in the "words to fit"; don't repeat the exact keyword. Alternate image right / image left / text-only, dividers between. Each image gets unique descriptive alt text and file name hub_page-slug_description.
+6. **Further sections** as needed (the rest usually follow from the first four): process steps, features, proof.
+7. **Reusable trust blocks** (shared across pages): client or brand logos, testimonials, results metrics, press logos, engagement or process model, FAQ, "get started". Adapt wording to the keyword where possible.
+8. **Closing CTA**: same destination as the top button, different visual.
+
+Targets: 400–500 words total including headings (around 415 typical). About 80% of keyword-specific copy and imagery in the top half. Paragraphs of 1–3 sentences, mostly one. Many bullets. Neutral tone, no superlatives. Keyword appears exactly in URL, title, meta, H1, first sentence, first image alt; variants elsewhere. On-page grade 96–98.
+
+Hub page skeleton (each landing page needs one):
+1. H1 = hub name (e.g., "Services"). Title "Services | Brand". URL /services/.
+2. Short intro paragraph.
+3. H2 per category; under each, styled cards linking to landing pages. Anchor text = target page's H1.
+4. Closing line plus CTA.
+Linked from the footer; landing pages within 2 clicks of home.
+</template>
+
+<aeo_rules>
+# SEO + AEO/GEO for local service businesses (rules as of Dec 2026)
+
+Labels: [Google]/[Bing]/[OpenAI] = platform docs. [expert survey] = practitioner opinion. [weak evidence] = single vendor study, correlation only.
+
+## 0. Ground truth
+- Google treats AEO/GEO as SEO. AI Overviews and AI Mode use normal ranking and quality systems plus "query fan-out" (one question split into many searches). A page must be indexed and snippet-eligible. No special markup, AI files or chunking needed; no ideal length. [Google, updated 2 Dec 2026]
+- Google names as useless: llms.txt (for Google), AI-only rewrites, chasing long-tail variants, inauthentic mentions, "AEO hacks". [Google]
+- Measure in Search Console's generative AI reports and Bing Webmaster Tools' AI Performance/citation share. [Google, Bing]
+
+## 1. Page structure that gets extracted
+- Open the page and each H2 with a 1–2 sentence direct answer that stands alone when lifted out; detail follows. [Bing]
+- Descriptive H2/H3s; question form where customers really ask it ("How much does an ADU cost in Glendale?"). No clever or vague headings.
+- Lists for steps, tables for prices/timelines/comparisons; don't bullet everything. [Bing]
+- One claim per sentence; measurable facts over adjectives. [Bing]
+- Key answers in visible HTML, not tabs, accordions, images or PDFs. [Bing]
+- Title, H1 and meta description agree. [Bing, Google]
+- Define terms on first use.
+- No word-count targets; Google lists them as a warning sign. [Google]
+
+## 2. E-E-A-T and first-hand experience
+Trust matters most; E-E-A-T guides systems but isn't a direct factor. [Google] Each page needs details only the real business knows:
+- **Who:** named owner/practitioner, role, years, byline linking to a bio. Never invent people, headshots or credentials (Google calls this deceptive).
+- **Licences/insurance:** licence numbers (e.g., CSLB), certifications, memberships, only if supplied.
+- **Numbers:** real project counts, price ranges, timelines, results, with the period they cover.
+- **Process:** actual steps, permits, tools, common problems and fixes.
+- **Local proof:** named neighbourhoods/jobs, city-specific rules, original photos with descriptive alt text.
+- **Reviews:** real, attributed, linked to the Google profile.
+- **How:** disclose AI help where readers would ask; fact-check everything (models predict words, not facts). [Google]
+
+## 3. Structured data (verified Dec 2026)
+Not needed for AI features, no AI boost; still governs rich results and entity clarity. [Google] JSON-LD, visible content only, validated.
+- **LocalBusiness**, most specific subtype (e.g., GeneralContractor, Electrician; ProfessionalService for agencies); arrays allowed. Required `name`, `address`; recommended `telephone`, `url`, `geo` (5+ decimals), `openingHoursSpecification`, `priceRange`. [Google, Sep 2026]
+- **Organization** on homepage with logo and `sameAs` (GBP, socials, directories).
+- **Service**: no Google rich result; harmless for clarity.
+- **Article/BlogPosting** (author Person, dates) and **BreadcrumbList**: still supported.
+- **Reviews:** a business may not mark up reviews of itself on its own site, including embedded Google/Facebook widgets. No self-serving stars. [Google, Sep 2026]
+- **FAQPage:** FAQ rich results stopped 7 May 2026; tool/report support removed June–Aug 2026. Visible Q&A still useful as content; markup gives no Google display.
+- **HowTo:** rich results gone. Sitelinks search box retired 2024; further niche types and SERP features phased out from June 2025 and Nov 2025. Promise no rich results from these.
+
+## 4. AI content, scaled content, doorway pages (the 15–20 pages/day risk)
+**Plain statement:** 15–20 pages a day is exactly what Google's scaled content abuse policy targets if pages are templated, keyword-varied or city-swapped without new information; AI vs human doesn't matter, only added value does. The June and 18–21 Aug 2026 spam updates hit programmatic/AI sites domain-wide, including AI Overview/AI Mode visibility, and recovery takes months.
+- **Scaled content abuse:** many pages made mainly to rank; mass AI pages without added value; reworded or stitched content; keyword pages that read poorly. [Google, 23 Nov 2026]
+- **Doorways:** city/region pages funnelling to one destination; near-duplicates for similar queries. Also: don't mass-produce pages for fan-out query variants. [Google]
+
+**Rules:**
+1. One distinct search intent per page; if one page satisfies two phrases, write one page.
+2. Location pages only for genuinely served areas with unique substance: local jobs, photos, permit facts, reviews, response times. City-name swap = doorway.
+3. Test: with the city/keyword removed, a reader can still tell which page it is. No shared boilerplate beyond nav/CTA.
+4. At least 3 client-supplied facts per page; nothing invented.
+5. Human review of facts, title, meta, schema, alt text before publishing. [Google]
+6. Ramp gradually; watch "Crawled – not indexed" growth; merge or prune pages with no impressions after ~3 months.
+7. Prefer depth (services, case studies, real client questions) over permutations.
+
+## 5. Local signals
+- **GBP** is the core local and AI-local source. [Google] Real-world name only, most specific primary category, few categories, local phone, service-area businesses hide home address, no virtual offices. [GBP guidelines]
+- Top local-pack factors: primary category, proximity, address in city, open hours, rating, count of text reviews. Local organic: a dedicated page per service, geographic relevance, link quality, internal links, niche focus. [expert survey, Whitespark 2026]
+- NAP identical on footer, GBP, schema, directories.
+- Genuine, steady text reviews with responses; never gate or incentivise.
+- For AI visibility the same survey ranks "best of" lists, prominence on industry sites, unstructured citations (press, blogs, associations) and review-site authority highest. [expert survey]
+
+## 6. Brand mentions and "best X in Y" answers
+- Web mentions correlate with AI brand visibility far more than backlinks or Domain Rating (Ahrefs, 75k brands: ~0.66–0.71 vs ~0.27–0.33). [weak evidence]
+- Sponsored study of 175 brands: nearly all category-question citations went to third-party sites (directories, comparisons). [weak evidence]
+- Rule: be listed, reviewed and described consistently where answers draw from (GBP, Yelp, Clutch/DesignRush for agencies, associations, local press, "best of" roundups). Earn coverage; Google says inauthentic mentions don't help.
+
+## 7. Title, meta, URL
+- Unique descriptive title, few keywords, no repetition, brand last after a separator; ~50–60 characters practical. Google rewrites vague, duplicated or inaccurate titles. [Google]
+- One prominent H1 matching the title's intent; unique 1–2 sentence meta description stating the outcome.
+- URLs short, lowercase, hyphenated, descriptive, stable, no dates.
+
+## 8. llms.txt and AI crawlers
+- **llms.txt:** not used by Google. Ahrefs (137k domains, May 2026): 97% of files got zero requests; answer-retrieval bots rarely fetch it. Harmless, unproven; never sell it as a lever.
+- **Allow for visibility:** `OAI-SearchBot` (ChatGPT search), `PerplexityBot`, `Claude-SearchBot`, `Claude-User`, Googlebot, Bingbot. [OpenAI, Perplexity, Anthropic]
+- **Training-only, optional to block:** `GPTBot`, `ClaudeBot`, `Google-Extended` (Gemini training/grounding outside Search; no effect on Search, AI Overviews or AI Mode). [Google]
+- User-triggered fetchers (`ChatGPT-User`, `Perplexity-User`) may ignore robots.txt.
+- robots.txt and XML sitemap must exist and return 200.
+</aeo_rules>
+
+<output_format>
+Return the asset in this exact plain-text format and nothing else. No preamble, no code fence around the whole answer, no commentary after it.
+Each field starts with a marker line of the form ===FIELD:name=== and runs until the next marker line. Write all fields in this order, even when one is empty, and finish with a line containing only ===END===.
+
+===FIELD:titleTag===
+(one line)
+===FIELD:metaDescription===
+(one line)
+===FIELD:slug===
+(one line, for example /services/keyword-slug)
+===FIELD:h1===
+(one line, identical to the H1 in the markdown)
+===FIELD:primaryKeyword===
+(one line: the exact target keyword)
+===FIELD:secondaryKeywords===
+(0-2 close variants, one per line)
+===FIELD:internalLinks===
+(one per line: anchor text | target URL from the existing pages or other assets, or "idea: short description" for a page that does not exist yet)
+===FIELD:images===
+(one per line: placement | what the photo shows | alt text)
+===FIELD:schema===
+(a JSON array of JSON-LD objects, each with "@context": "https://schema.org"; [] if none. Valid JSON only: double quotes, no comments, no trailing commas.)
+===FIELD:schemaNotes===
+(notes about schema that must stay outside the JSON, or empty)
+===FIELD:markdown===
+(the complete body in Markdown, starting with the single # H1. Use ## and ### headings, paragraphs, - lists, 1. lists, pipe tables and [text](https://...) links only. No images, no HTML, no code blocks.)
+===END===
+</output_format>
+
+<rules>
+1. Use only facts that appear in the client profile (including its site text). Never invent statistics, prices, years, licences, certifications, awards, reviews, testimonials, client names, team members, guarantees or response times. Where a concrete fact would make the asset stronger and the profile lacks it, insert a visible placeholder in the form [ADD: what is needed] instead of making it up. Copy numbers exactly as the profile states them, with their period and basis (for example "reporting April-August 2026").
+2. Use at least three specific facts from the profile (a named client result, a number, a named person, a process step, a place served, a differentiator). Generic claims do not count.
+3. This asset must be useful on its own and clearly different from the client's other pages and assets. Build it around what is specific to THIS keyword: the service, the place, the audience, the question. Include details that would be wrong if the keyword were swapped for another city or service. No find-and-replace city pages, no shared boilerplate paragraphs.
+4. Write the way a knowledgeable owner talks to a customer: specific, plain, varied sentence length, second person where natural. Define any term a customer might not know on first use.
+5. No em dashes and no en dashes used as punctuation (use a full stop, comma, colon or parentheses). This overrides any tone note that mentions dashes. Hyphens inside compound words and en dashes in number ranges are fine.
+6. No contrast constructions of the type "it's not X, it's Y", "this isn't about X, it's about Y", "don't just X, do Y" or "not only X but also Y". State the positive claim directly.
+7. No rhetorical-question hooks, no three-item lists by reflex, no sentences that announce what the next sentence will say, no generic openers ("In today's...") or closers ("In conclusion...").
+8. None of these banned words or phrases (case-insensitive; * stands for any words): unlock, unleash, elevate, seamless, seamlessly, game-changer, game changer, in today's, fast-paced, ever-evolving, landscape, delve, dive in, deep dive, navigate the, realm, tapestry, testament to, harness, leverage, robust, cutting-edge, top-notch, world-class, one-stop shop, look no further, take your * to the next level, when it comes to, it's important to note, in conclusion, at the end of the day, whether you're, not only * but also, revolutionize, supercharge, empower, transformative, holistic, synergy, bespoke, crucial, pivotal, moreover, furthermore.
+9. Keyword placement follows the playbook and the asset type section of the brief. Never stuff: use variants, synonyms and related words outside the required slots.
+10. Never name or disparage competitors. Never promise rankings, AI citations or results.
+11. US spelling. Fix all grammar and spelling, including in the title, meta description and alt text.
+12. Tone notes in the profile describe the client's voice; follow them except where they conflict with these rules, in which case these rules win.
+13. Where the course playbook and the 2026 SEO/AEO rules (KB.aeo, built from Google and Bing documentation) disagree, the 2026 SEO/AEO rules win.
+</rules>
+
+Write the complete landing page for the keyword "marketing agency for contractors los angeles" now, in the output format, starting with the line ===FIELD:titleTag===.

@@ -1,0 +1,9 @@
+{
+  "name": "@seo/web",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Web UI: the v2 screens, connected to the server",
+  "scripts": { "build": "node build.mjs", "test": "vitest run" },
+  "devDependencies": { "vitest": "^2.1.0", "playwright-core": "1.63.0" }
+}

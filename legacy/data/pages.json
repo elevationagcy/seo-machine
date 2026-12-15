@@ -1,0 +1,388 @@
+{
+ "collection": "pages",
+ "exportedAt": "2026-12-15",
+ "source": "artifact 687cf30a-b29d-41ed-a27c-856ce95204dc",
+ "count": 4,
+ "documents": [
+  {
+   "id": "monetize-brands--service-google-ads",
+   "version": 1,
+   "updatedAt": "2026-12-04T10:56:56.980012Z",
+   "data": {
+    "capturedAt": "2026-12-04T00:00:00Z",
+    "clientId": "monetize-brands",
+    "h1": "Catching the demand that already exists.",
+    "headings": [
+     {
+      "level": 2,
+      "text": "The parts that decide whether it works."
+     },
+     {
+      "level": 3,
+      "text": "Intent, sorted by how close it is to buying"
+     },
+     {
+      "level": 3,
+      "text": "Performance Max, on a leash"
+     },
+     {
+      "level": 3,
+      "text": "Local Services where it applies"
+     },
+     {
+      "level": 3,
+      "text": "Negative keywords as a discipline"
+     },
+     {
+      "level": 2,
+      "text": "It never runs on its own."
+     },
+     {
+      "level": 2,
+      "text": "Want to know if this is your bottleneck?"
+     },
+     {
+      "level": 2,
+      "text": "The rest of the system."
+     }
+    ],
+    "images": [],
+    "internalLinks": [
+     {
+      "anchor": "Read the case study",
+      "href": "https://www.monetizebrands.com/case-olymp-fight-club"
+     },
+     {
+      "anchor": "Book a strategy call",
+      "href": "https://www.monetizebrands.com/contact"
+     },
+     {
+      "anchor": "Meta Ads",
+      "href": "https://www.monetizebrands.com/service-meta-ads"
+     },
+     {
+      "anchor": "SEO",
+      "href": "https://www.monetizebrands.com/service-seo"
+     },
+     {
+      "anchor": "AEO",
+      "href": "https://www.monetizebrands.com/service-aeo"
+     },
+     {
+      "anchor": "GEO",
+      "href": "https://www.monetizebrands.com/service-geo"
+     },
+     {
+      "anchor": "Content Creation",
+      "href": "https://www.monetizebrands.com/service-content"
+     },
+     {
+      "anchor": "Social Media Management",
+      "href": "https://www.monetizebrands.com/service-social"
+     },
+     {
+      "anchor": "CRM & Automation",
+      "href": "https://www.monetizebrands.com/service-crm"
+     },
+     {
+      "anchor": "Brand & Positioning",
+      "href": "https://www.monetizebrands.com/service-brand"
+     },
+     {
+      "anchor": "Funnels & Web",
+      "href": "https://www.monetizebrands.com/service-funnels"
+     }
+    ],
+    "metaDescription": "Someone typing your service into Google has pre-qualified themselves. That makes search the least speculative money in your account and the easiest place to quietly waste it if the account is built badly.",
+    "note": "Captured by Claude from the live page through a text extraction; title, meta and schema could not be verified against raw HTML.",
+    "schemaTypes": [],
+    "source": "claude-chat",
+    "text": "# Catching the demand that already exists.\n\nService — Paid search\n\nSomeone typing your service into Google has pre-qualified themselves. That makes search the least speculative money in your account — and the easiest place to quietly waste it if the account is built badly.\n\nSearch. Performance Max. YouTube. Local Services. Shopping.\n\n## The parts that decide whether it works.\n\n### Intent, sorted by how close it is to buying\n\nSomeone searching your service and someone researching the category are worth very different amounts. Accounts that treat them the same overpay for both.\n\n### Performance Max, on a leash\n\nPMax will happily spend your budget on the cheapest traffic it can find. It works well when it's constrained properly and poorly when it isn't.\n\n### Local Services where it applies\n\nFor a lot of service businesses the LSA slot sits above everything else on the page. It's underused because it's fiddly to set up.\n\n### Negative keywords as a discipline\n\nMost of the savings in a search account come from what you stop paying for. That list is never finished.\n\n## It never runs on its own.\n\nCAPTURE — Search harvests, it doesn't create. If nobody is looking for you, search has nothing to catch. It performs in direct proportion to the demand your other channels build.\n\nSTRUCTURE — Built so the data stays readable. An account you can't diagnose is an account you can't improve. Structure is a reporting decision as much as a bidding one.\n\nCONNECTED — Sharing an audience map with Meta. So you aren't paying twice to reach the same person on two platforms with two different messages.\n\nProof: OLYMP Fight Club — $33.27 per conversion. Search picking up the demand that paid social had already created. Read the case study.\n\n## Want to know if this is your bottleneck?\n\nThirty minutes. We'll look at what you're running now and tell you where the biggest gain is — whether or not it's this.\n\nNo pitch deck. No pressure. If we're not the right fit, we'll say so.\n\nBook a strategy call\n\n## The rest of the system.",
+    "title": "Google Ads | Monetize Brands",
+    "url": "https://monetizebrands.com/service-google-ads",
+    "wordCount": 335
+   }
+  },
+  {
+   "id": "monetize-brands--service-meta-ads",
+   "version": 1,
+   "updatedAt": "2026-12-04T10:56:56.969912Z",
+   "data": {
+    "capturedAt": "2026-12-04T00:00:00Z",
+    "clientId": "monetize-brands",
+    "h1": "Facebook and Instagram are a creative auction.",
+    "headings": [
+     {
+      "level": 2,
+      "text": "The parts that decide whether it works."
+     },
+     {
+      "level": 3,
+      "text": "New angles weekly, not new colors"
+     },
+     {
+      "level": 3,
+      "text": "Built for cold, not just warm"
+     },
+     {
+      "level": 3,
+      "text": "We make the ads ourselves"
+     },
+     {
+      "level": 3,
+      "text": "Judged on revenue, not ROAS"
+     },
+     {
+      "level": 2,
+      "text": "It never runs on its own."
+     },
+     {
+      "level": 2,
+      "text": "Want to know if this is your bottleneck?"
+     },
+     {
+      "level": 2,
+      "text": "The rest of the system."
+     }
+    ],
+    "images": [],
+    "internalLinks": [
+     {
+      "anchor": "Read the case study",
+      "href": "https://www.monetizebrands.com/case-olymp-fight-club"
+     },
+     {
+      "anchor": "Book a strategy call",
+      "href": "https://www.monetizebrands.com/contact"
+     },
+     {
+      "anchor": "Google Ads",
+      "href": "https://www.monetizebrands.com/service-google-ads"
+     },
+     {
+      "anchor": "SEO",
+      "href": "https://www.monetizebrands.com/service-seo"
+     },
+     {
+      "anchor": "AEO",
+      "href": "https://www.monetizebrands.com/service-aeo"
+     },
+     {
+      "anchor": "GEO",
+      "href": "https://www.monetizebrands.com/service-geo"
+     },
+     {
+      "anchor": "Content Creation",
+      "href": "https://www.monetizebrands.com/service-content"
+     },
+     {
+      "anchor": "Social Media Management",
+      "href": "https://www.monetizebrands.com/service-social"
+     },
+     {
+      "anchor": "CRM & Automation",
+      "href": "https://www.monetizebrands.com/service-crm"
+     },
+     {
+      "anchor": "Brand & Positioning",
+      "href": "https://www.monetizebrands.com/service-brand"
+     },
+     {
+      "anchor": "Funnels & Web",
+      "href": "https://www.monetizebrands.com/service-funnels"
+     }
+    ],
+    "metaDescription": "Targeting matters less every year. The algorithm will find the buyer — what it can't do is make a weak ad work. So we build the whole operation around producing better creative faster than anyone else bidding against you.",
+    "note": "Captured by Claude from the live page through a text extraction; title, meta and schema could not be verified against raw HTML.",
+    "schemaTypes": [],
+    "source": "claude-chat",
+    "text": "# Facebook and Instagram are a creative auction.\n\nService — Paid social\n\nTargeting matters less every year. The algorithm will find the buyer — what it can't do is make a weak ad work. So we build the whole operation around producing better creative faster than anyone else bidding against you.\n\nCreative testing. Full-funnel structure. UGC & founder-led. Retargeting. Offer testing.\n\n## The parts that decide whether it works.\n\n### New angles weekly, not new colors\n\nMost accounts test button copy and call it optimization. We test the argument — a different reason to buy, aimed at a different level of awareness.\n\n### Built for cold, not just warm\n\nAnyone can retarget people who already visited. The money is in convincing people who weren't looking, and that takes creative that earns attention first.\n\n### We make the ads ourselves\n\nIn-house production means a losing angle becomes a new one in days, not in a two weeks of back-and-forth with a freelancer.\n\n### Judged on revenue, not ROAS\n\nPlatform-reported return is a directional signal, not a scoreboard. We track to what actually got collected.\n\n## It never runs on its own.\n\nSIGNAL — Meta is where demand gets created. Search catches people who already know they want something. Paid social is how they find out — which makes it the top of everything else you run.\n\nCADENCE — A weekly testing rhythm. New creative in, losers cut, budget consolidated behind what works. Boring, relentless, and the reason costs fall over time.\n\nSHARED — It doesn't run in isolation. What wins on Meta tells us what to write on your landing pages, what to rank for, and what your sales team should lead with.\n\nProof: OLYMP Fight Club — $120+ a lead, down to $30.84. Four locations, and a market where 95% of parents had never considered martial arts at all. Read the case study.\n\n## Want to know if this is your bottleneck?\n\nThirty minutes. We'll look at what you're running now and tell you where the biggest gain is — whether or not it's this.\n\nNo pitch deck. No pressure. If we're not the right fit, we'll say so.\n\nBook a strategy call\n\n## The rest of the system.",
+    "title": "Meta Ads | Monetize Brands",
+    "url": "https://monetizebrands.com/service-meta-ads",
+    "wordCount": 350
+   }
+  },
+  {
+   "id": "monetize-brands--service-seo",
+   "version": 1,
+   "updatedAt": "2026-12-04T10:56:56.992364Z",
+   "data": {
+    "capturedAt": "2026-12-04T00:00:00Z",
+    "clientId": "monetize-brands",
+    "h1": "The channel that makes every other channel cheaper.",
+    "headings": [
+     {
+      "level": 2,
+      "text": "The parts that decide whether it works."
+     },
+     {
+      "level": 3,
+      "text": "Local first, for local businesses"
+     },
+     {
+      "level": 3,
+      "text": "Written for buyers, not crawlers"
+     },
+     {
+      "level": 3,
+      "text": "The technical work nobody shows you"
+     },
+     {
+      "level": 3,
+      "text": "Compounding, and we say so up front"
+     },
+     {
+      "level": 2,
+      "text": "It never runs on its own."
+     },
+     {
+      "level": 2,
+      "text": "Want to know if this is your bottleneck?"
+     },
+     {
+      "level": 2,
+      "text": "The rest of the system."
+     }
+    ],
+    "images": [],
+    "internalLinks": [
+     {
+      "anchor": "Read the case study",
+      "href": "https://www.monetizebrands.com/case-crescendo-school-of-music"
+     },
+     {
+      "anchor": "Book a strategy call",
+      "href": "https://www.monetizebrands.com/contact"
+     },
+     {
+      "anchor": "Meta Ads",
+      "href": "https://www.monetizebrands.com/service-meta-ads"
+     },
+     {
+      "anchor": "Google Ads",
+      "href": "https://www.monetizebrands.com/service-google-ads"
+     },
+     {
+      "anchor": "AEO",
+      "href": "https://www.monetizebrands.com/service-aeo"
+     },
+     {
+      "anchor": "GEO",
+      "href": "https://www.monetizebrands.com/service-geo"
+     },
+     {
+      "anchor": "Content Creation",
+      "href": "https://www.monetizebrands.com/service-content"
+     },
+     {
+      "anchor": "Social Media Management",
+      "href": "https://www.monetizebrands.com/service-social"
+     },
+     {
+      "anchor": "CRM & Automation",
+      "href": "https://www.monetizebrands.com/service-crm"
+     },
+     {
+      "anchor": "Brand & Positioning",
+      "href": "https://www.monetizebrands.com/service-brand"
+     },
+     {
+      "anchor": "Funnels & Web",
+      "href": "https://www.monetizebrands.com/service-funnels"
+     }
+    ],
+    "metaDescription": "SEO is slow, which is exactly why most agencies quietly deprioritize it. It's also the only channel where the work you did eighteen months ago is still producing, and the reason your paid costs stop climbing.",
+    "note": "Captured by Claude from the live page through a text extraction; title, meta and schema could not be verified against raw HTML.",
+    "schemaTypes": [],
+    "source": "claude-chat",
+    "text": "# The channel that makes every other channel cheaper.\n\nService — Organic search\n\nSEO is slow, which is exactly why most agencies quietly deprioritize it. It's also the only channel where the work you did eighteen months ago is still producing, and the reason your paid costs stop climbing.\n\nLocal SEO. Technical. Content. Google Business Profile. Links.\n\n## The parts that decide whether it works.\n\n### Local first, for local businesses\n\nMap pack placement is worth more than a national ranking you'll never get. We start where the revenue actually is.\n\n### Written for buyers, not crawlers\n\nRanking for a term nobody buys from is a vanity exercise. We go after the searches with money behind them, even when the volume looks unimpressive.\n\n### The technical work nobody shows you\n\nSite speed, structure, indexation, schema. Unglamorous, invisible, and the reason the content work lands at all.\n\n### Compounding, and we say so up front\n\nNothing here pays back in month one. If you need leads next week, we'll tell you to start somewhere else.\n\n## It never runs on its own.\n\nCOMPOUND — It lowers your blended cost. Every organic lead is one you didn't buy. As the organic share grows, your overall cost per acquisition falls without the ad budget changing.\n\nFOUNDATION — It feeds AEO and GEO. The same structured, authoritative content that ranks is what AI models read when deciding who to recommend. One body of work, three channels.\n\nOWNED — You keep it. Unlike an ad account you switch off, rankings you've earned stay earned.\n\nProof: Crescendo School of Music — #1 in Glendale. Thirty years of reputation that nobody outside the referral circle could find. Read the case study.\n\n## Want to know if this is your bottleneck?\n\nThirty minutes. We'll look at what you're running now and tell you where the biggest gain is — whether or not it's this.\n\nNo pitch deck. No pressure. If we're not the right fit, we'll say so.\n\nBook a strategy call\n\n## The rest of the system.",
+    "title": "SEO | Monetize Brands",
+    "url": "https://monetizebrands.com/service-seo",
+    "wordCount": 325
+   }
+  },
+  {
+   "id": "monetize-brands--services",
+   "version": 1,
+   "updatedAt": "2026-12-04T10:56:56.960815Z",
+   "data": {
+    "capturedAt": "2026-12-04T00:00:00Z",
+    "clientId": "monetize-brands",
+    "h1": "Ten disciplines for Los Angeles businesses. One team.",
+    "headings": [
+     {
+      "level": 2,
+      "text": "Split across vendors, this stops compounding."
+     },
+     {
+      "level": 2,
+      "text": "You don't need all ten on day one."
+     },
+     {
+      "level": 2,
+      "text": "Let's find your actual bottleneck."
+     }
+    ],
+    "images": [],
+    "internalLinks": [
+     {
+      "anchor": "Meta Ads",
+      "href": "https://www.monetizebrands.com/service-meta-ads"
+     },
+     {
+      "anchor": "Google Ads",
+      "href": "https://www.monetizebrands.com/service-google-ads"
+     },
+     {
+      "anchor": "SEO",
+      "href": "https://www.monetizebrands.com/service-seo"
+     },
+     {
+      "anchor": "AEO",
+      "href": "https://www.monetizebrands.com/service-aeo"
+     },
+     {
+      "anchor": "GEO",
+      "href": "https://www.monetizebrands.com/service-geo"
+     },
+     {
+      "anchor": "Content Creation",
+      "href": "https://www.monetizebrands.com/service-content"
+     },
+     {
+      "anchor": "Social Media Management",
+      "href": "https://www.monetizebrands.com/service-social"
+     },
+     {
+      "anchor": "CRM & Automation",
+      "href": "https://www.monetizebrands.com/service-crm"
+     },
+     {
+      "anchor": "Brand & Positioning",
+      "href": "https://www.monetizebrands.com/service-brand"
+     },
+     {
+      "anchor": "Funnels & Web",
+      "href": "https://www.monetizebrands.com/service-funnels"
+     },
+     {
+      "anchor": "Book a strategy call",
+      "href": "https://www.monetizebrands.com/contact"
+     },
+     {
+      "anchor": "Home",
+      "href": "https://www.monetizebrands.com/"
+     }
+    ],
+    "metaDescription": "Ten marketing disciplines from one senior in-house team in Los Angeles: Meta Ads, Google Ads, SEO, AEO, GEO, content, social, CRM, brand and funnels.",
+    "note": "Captured by Claude from the live page through a text extraction; title, meta and schema could not be verified against raw HTML.",
+    "schemaTypes": [],
+    "source": "claude-chat",
+    "text": "# Ten disciplines for Los Angeles businesses. One team.\n\nYou can hire us for one of these. Most people do at first. But they were designed to run together — every channel below feeds the same data and makes the others cheaper, which is the entire reason we do all of them under one roof instead of specializing in one.\n\nMeta Ads: Facebook and Instagram bought creative-first. New angles weekly, not the same three ads on repeat.\n\nGoogle Ads: Search, Performance Max, YouTube and Local Services — buying intent at the moment it appears.\n\nSEO: Local and organic search built to own your category — the channel that lowers your paid costs.\n\nAEO: Answer engine optimization. Getting cited when your buyer asks ChatGPT or Perplexity instead of searching.\n\nGEO: Generative engine optimization — structuring your brand so AI models recommend you by name.\n\nContent Creation: Shoots, edits, UGC and ad creative produced in-house. Built to sell, then cut down for organic.\n\nSocial Media Management: Your owned channels run like a media property — not a posting schedule nobody reads.\n\nCRM & Automation: Speed-to-lead, nurture, reactivation and pipeline tracking. Where most agencies hand off, we keep going.\n\nBrand & Positioning: The offer, the promise and the proof — fixed first, because no media spend outruns a weak position.\n\nFunnels & Web: Landing pages and booking flows. The page decides what your traffic actually costs.\n\n## Split across vendors, this stops compounding.\n\nEvery one of these services is available from a specialist who does only that. Sometimes they'll do it better than us in isolation. That isn't the trade-off we're arguing about.\n\nThe problem is that a specialist optimizes for their own scoreboard. Your SEO agency wants rankings. Your paid team wants a lower cost per lead. Your content person wants views. Nobody is accountable for the number that pays you, and none of them can see what the others learned.\n\nWhen one team runs everything, a winning ad angle becomes next month's SEO content, becomes the landing page headline, becomes what your sales team leads with on the phone. That transfer is worth more than any individual channel being 10% better.\n\n## You don't need all ten on day one.\n\nMost engagements start with the two or three things that are costing you the most right now. We'll tell you which those are on the first call — including when the answer is \"fix your offer before you spend anything.\"\n\n## Let's find your actual bottleneck.\n\nThirty minutes. We'll go through what you're running, show you where the money is leaking, and tell you what we'd build first — whether or not you hire us.\n\nNo pitch deck. No pressure. If we're not the right fit, we'll say so.",
+    "title": "Marketing Services in Los Angeles | Monetize Brands",
+    "url": "https://monetizebrands.com/services",
+    "wordCount": 443
+   }
+  }
+ ]
+}

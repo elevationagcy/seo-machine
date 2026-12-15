@@ -1,0 +1,39 @@
+PASS v1 db loaded through the shared store
+PASS view clients renders with v1 docs
+PASS view pages renders with v1 docs
+PASS view keywords renders with v1 docs
+PASS view run renders with v1 docs
+PASS view library renders with v1 docs
+PASS view results renders with v1 docs
+PASS view playbook renders with v1 docs
+PASS view settings renders with v1 docs
+PASS settings/types renders with v1 docs
+PASS settings/prompts renders with v1 docs
+PASS settings/criteria renders with v1 docs
+PASS settings/client renders with v1 docs
+PASS settings/io renders with v1 docs
+PASS pages/technical renders with v1 docs
+PASS results/queries renders with v1 docs
+PASS results/ai renders with v1 docs
+PASS results/imports renders with v1 docs
+PASS library/links renders with v1 docs
+PASS v1 review prompt kept
+PASS v1 settings (review prompt, banned list) shown in Settings
+PASS v1 keywords: overlap decision control and 'unknown' opportunity
+PASS v1 asset in library with derived stage 'draft'
+PASS v1 asset tab preview
+PASS v1 asset tab markdown
+PASS v1 asset tab html
+PASS v1 asset tab seo
+PASS v1 asset tab schema
+PASS v1 asset tab scorecard
+PASS v1 asset tab first
+PASS v1 asset tab export
+PASS no Changes tab for a non-improve asset
+PASS nothing written on load or while browsing []
+PASS asset edit: every v1 field kept
+PASS v1 asset: another round reused the stored review, appended one revision and kept v1 fields (3)
+PASS client edit: every v1 key and keyword kept
+PASS zero console errors []
+
+37/37 passed

@@ -1,0 +1,1 @@
+ALTER TABLE "runner_state" ADD COLUMN "mock_window" jsonb DEFAULT '{}'::jsonb NOT NULL;

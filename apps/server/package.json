@@ -1,0 +1,33 @@
+{
+  "name": "@seo/server",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "API, background worker and data importer for the SEO Asset Machine",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node -e \"require('node:fs').cpSync('src/db/migrations','dist/db/migrations',{recursive:true})\"",
+    "test": "vitest run test/config.test.ts test/openrouter.test.ts test/server.test.ts",
+    "api": "node dist/api.js",
+    "worker": "node dist/worker.js",
+    "migrate": "node dist/db/migrate.js",
+    "import-legacy": "node dist/import-legacy.js",
+    "legacy-on-server": "node --import tsx test/legacy-on-server.ts"
+  },
+  "dependencies": {
+    "@seo/kernel": "*",
+    "bullmq": "^5.0.0",
+    "drizzle-orm": "^0.36.4",
+    "fastify": "^5.0.0",
+    "ioredis": "^5.4.0",
+    "pg": "^8.13.0",
+    "yaml": "^2.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.0",
+    "drizzle-kit": "^0.28.1",
+    "tsx": "^4.23.16",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

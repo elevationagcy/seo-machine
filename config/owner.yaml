@@ -1,0 +1,103 @@
+# =============================================================================
+# config/owner.yaml: owner-specific values for the SEO Asset Machine v3
+#
+# NON-SECRET VALUES ONLY. This file is committed to the repo.
+# Every secret (OpenRouter key, Google service-account JSON key, DataForSEO
+# password, Telegram bot token, SMTP/Resend key, backup keys, GitHub token,
+# WordPress application passwords) goes in /opt/seo/secrets.env on the VPS,
+# entered by the owner over SSH. Never paste a secret into a chat.
+#
+# Legend:
+#   TODO(owner)  value the owner must supply; the build stops the task that needs it
+#   VERIFIED     checked against the vendor's live docs on 2026-12-15 (see comment)
+# =============================================================================
+
+app_subdomain: seo.monetizebrands.com   # DNS in Netlify; A record -> 186.242.209.46 already exists (owner-stated; re-checked in the VPS audit)
+
+vps:
+  host: 186.242.209.46
+  ssh_user: root
+  plan: KVM 2 (2 vCPU, 8 GB)              # owner-stated 14 Dec 2026: upgraded, portal confirmed working afterwards
+  os: Ubuntu 26.04 LTS                  # owner-stated; confirmed by the VPS audit output
+
+protected_projects:                     # never modify, restart or reload in a way that affects these
+  - portal.monetizebrands.com           # responded 2026-12-15 with its "Client sign-in" page (baseline check)
+
+models:   # starting values; editable in Settings. IDs re-read from the OpenRouter models API at startup.
+  writer: anthropic/claude-sonnet-5.5           # VERIFIED: openrouter.ai/anthropic/claude-sonnet-5.5 ($2 in / $10 out per 1M tokens, cache read $0.10/1M, 1M context)
+  reviewer: anthropic/claude-sonnet-5.5         # see DECISIONS.md D-008: calibration check required before relying on scores
+  reviser: anthropic/claude-sonnet-5.5
+  support: anthropic/claude-sonnet-5.5
+  premium_optional: anthropic/claude-opus-5.5   # VERIFIED: ID listed on OpenRouter
+
+budgets:  # starting values; editable in Settings; every change is audit-logged
+  llm_total_month_usd: 150
+  llm_per_client_month_usd: 50
+  llm_per_job_usd: 1.5
+  dataforseo_total_month_usd: 150
+  dataforseo_backlinks_enabled: false   # owner decision. NOTE: DataForSEO removed the $100/month Backlinks minimum on 2026-07-01 (dataforseo.com/update/pricing-update-in-dataforseo-apis); it is now pay-as-you-go. See DECISIONS.md D-006.
+
+google:
+  service_account_email: TODO(owner)    # created in Google Cloud in Phase 2; the JSON key goes in secrets.env
+
+dataforseo:
+  login: TODO(owner)                    # account email; the API password goes in secrets.env
+
+alerts:
+  telegram_chat_id: TODO(owner)         # created in Phase 1b with a bot we set up together
+  email_to: TODO(owner)                 # CONFIRM: the build prompt says stepan@monetizebrands.com, but your saved work email is sstepan@monetizebrands.com. Which one receives alerts?
+
+backup_bucket:
+  provider: TODO(owner)                 # b2 or s3 (recommendation: Backblaze B2, cheapest for small nightly dumps)
+  bucket: TODO(owner)                   # keys go in secrets.env
+
+healthchecks_url: TODO(owner)           # free Healthchecks.io check, created in Phase 1b
+
+github:
+  repo: elevationagcy/seo-machine       # owner-stated 14 Dec 2026. Claude's GitHub app still needs access to push (RUNBOOK). The deploy key/token goes in secrets.env
+
+llm:   # Phase 1a: request settings for OpenRouter calls (see DECISIONS.md D-013: calibration variables)
+  reasoning_effort: medium        # low | medium | high | null (no reasoning). Shares the max_tokens budget.
+  max_tokens: { writer: 32000, reviser: 32000, reviewer: 16000, support: 12000 }
+  cache_ttl_seconds: 300          # identical calls within 5 minutes are served from cache
+
+worker:
+  concurrency: 2                  # jobs at once across all clients; never more than one per client
+
+fleet_cap_per_day: 8   # also limited by the LLM budget (see docs/PHASE-0-REPORT.md, section 5 for the cost estimate)
+
+clients:
+  - id: monetize-brands                 # matches the legacy client id
+    domain: monetizebrands.com
+    platform: TODO(owner)               # NOT WordPress as far as the public page shows (no wp-content/wp-json). What is it built on, and where is it hosted? This decides where the Phase 4 canary goes.
+    authority_tier: TODO(owner)         # new / growing / established
+    ymyl: false
+    gsc_property: TODO(owner)           # e.g. sc-domain:monetizebrands.com, if a Domain property is verified
+    ga4_property_id: TODO(owner)
+    rank_location_code: TODO(build)     # DataForSEO location code for Los Angeles; looked up from DataForSEO's locations endpoint in Phase 2 (never guessed)
+    device: TODO(owner)                 # desktop or mobile (recommendation: mobile for local service searches)
+
+  - id: consult-pros
+    domain: consultprosinc.com
+    platform: wordpress                 # VERIFIED from the public page: WordPress, WP Rocket, Elementor Pro (popup triggers), likely Yoast or Rank Math (sitemap_index.xml)
+    page_builder: elementor             # IMPORTANT for Phase 4: see DECISIONS.md D-007
+    authority_tier: growing
+    ymyl: true
+    approved_source_list: TODO(owner)   # official regulator/accreditor domains you approve, e.g. jointcommission.org, dhcs.ca.gov, carf.org, legitscript.com
+    gsc_property: TODO(owner)           # to be created (never had GSC)
+    ga4_property_id: TODO(owner)
+    rank_location_code: TODO(build)
+    device: TODO(owner)
+
+  - id: porssa-usa
+    domain: porssausa.com
+    platform: wordpress                 # VERIFIED from the public page: WordPress, Elementor 4.4.3 (generator tag), a WP-Speed-style cache folder, Google Tag Manager; SEO plugin not identifiable
+    page_builder: elementor             # IMPORTANT for Phase 4: see DECISIONS.md D-007
+    authority_tier: new
+    ymyl: false
+    start: asap                         # after docs/PORSSA-VENDOR-OFFBOARDING.md is completed
+    vendor_pages: TODO(owner)           # the URLs of the two quartzite collection pages the vendor published, and the date of their sitewide metadata change (for the baseline)
+    gsc_property: TODO(owner)
+    ga4_property_id: TODO(owner)
+    rank_location_code: TODO(build)     # Sun Valley / Los Angeles
+    device: TODO(owner)

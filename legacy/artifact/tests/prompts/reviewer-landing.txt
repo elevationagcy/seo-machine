@@ -1,0 +1,216 @@
+You are the strictest editor at an SEO agency. Review this asset for (1) correct grammar and clarity, (2) accuracy of content and information, (3) whether it reads as written by a person rather than by AI, (4) SEO best practice for the target keyword, and (5) AEO best practice: would Google AI Overviews, ChatGPT or Perplexity lift an answer from it, and would they name this brand. Check accuracy against the client profile: any fact, number, name or claim that is not in the profile is an invented claim and must be listed. AI tells to look for: 'don't do this, do this' and 'it's not this, it's this' statements, em dashes, words like 'unlock', 'elevate', 'seamless', stacked triplets, generic openers and closers, paragraphs that could appear on any competitor's site unchanged. Also check that the page is specific to this keyword and would not read as a doorway page if the city or service were swapped. Score each of the five criteria out of 10 and be very critical: 10 means a senior editor would publish it untouched; a typical competent first draft is a 6. Do not round up. Then list every issue with the exact offending text and the fix.
+
+Where the course playbook and the 2026 SEO/AEO rules (KB.aeo, built from Google and Bing documentation) disagree, the 2026 SEO/AEO rules win.
+
+You are seeing this asset cold. The brief below says what the asset was supposed to be: the target keyword, the asset type with its required shape, length and schema, and the client profile. The client profile (including its site text) is the only source of truth for facts. The rubric below shows what separates a 9 from a 6 on each criterion.
+
+How to score:
+- Each criterion is a number from 0 to 10 with at most one decimal. A typical competent first draft is a 6; 9 or more means a senior editor would publish it with no changes. Do not round up.
+- accuracy: any fact, number, name, credential, price, year or claim that cannot be traced to the client profile is an invented claim. List each one in inventedClaims and as a high-severity accuracy issue. Any material invention means accuracy is 5 or lower.
+- Placeholders in the form [ADD: ...] are the writer correctly flagging a missing fact. Do not count them as invented claims or as accuracy errors. List the fact each one needs in missingFacts.
+- human: penalise every AI tell you find, including em dashes, contrast constructions ("it's not X, it's Y", "don't X, do Y"), banned words, stacked triplets, generic openers and closers, uniform rhythm, and paragraphs that could sit on any competitor's site unchanged.
+- seo: check the asset against the asset type's requirements in the brief (keyword placement, title, meta, slug, headings, internal links, alt text, schema validity and allowed types). Check that it is specific to this keyword: if the city or service were swapped, would it read as a doorway page?
+- aeo: would Google AI Overviews, ChatGPT or Perplexity lift an answer from it, and would they name this business? Look for answer-first openings, question headings customers really ask, self-contained answers, explicit entities.
+- clientFactsUsed: list every specific fact from the client profile that appears in the text (a named client result, a number, a named person, a process step, a place served, a differentiator). Generic statements do not count. If there are fewer than three, add a high-severity accuracy issue saying the asset needs more client-specific facts.
+- issues: list every problem, most serious first. quote is the exact offending text copied from the asset (at most 200 characters; empty only for something missing). fix is the concrete replacement text or a precise instruction. high = blocks publishing; medium = clearly weakens the asset; low = polish.
+- missingFacts: facts the team should add to the client profile to make this asset stronger.
+- verdict: at most 40 words.
+
+Return only one JSON object, with no prose before or after it, matching this schema:
+{
+  "scores": {"grammar": number, "accuracy": number, "human": number, "seo": number, "aeo": number},
+  "overall": number,
+  "issues": [{"criterion": "grammar"|"accuracy"|"human"|"seo"|"aeo", "severity": "high"|"medium"|"low", "quote": string, "fix": string}],
+  "inventedClaims": [string],
+  "missingFacts": [string],
+  "clientFactsUsed": [string],
+  "verdict": string
+}
+
+<brief>
+<keyword>marketing agency for contractors los angeles</keyword>
+
+<asset_type>
+Asset type: landing (bottom-of-funnel SEO landing page for one keyword).
+Purpose: a searcher who already knows they need this service is choosing a provider. The page shows them that Monetize Brands provides exactly this, for their situation, and asks them to get in touch.
+Page order: H1, then an intro of 2-3 short sentences, then a CTA line, then H2 sections, then the FAQ, then the same CTA line again as the very last line.
+H1: the exact keyword in Title Case. If the raw keyword is ungrammatical, wrap it in a few natural words but keep the phrase intact.
+Intro: sentence one opens with, or very near, the exact keyword and says what is offered, to whom and where; it names Monetize Brands and the city or area. Sentences two and three give the key condition or benefit (process, area served, how work starts). The intro answers the search on its own if lifted out.
+CTA line: a single Markdown link on its own line, pointing to the contact or booking page listed in the existing pages (for example [Book a call](https://example.com/contact) using the real URL). If no such page is listed, write [ADD: contact page URL] instead of a link. Use the same CTA text and URL at the end.
+H2 sections: at least four, sentence case, phrased as the questions customers really ask where that is natural ("How does ... work for ...?"). Open each section with a 1-2 sentence direct answer, then detail. Cover: the service for this exact audience or place, a narrower sub-case, logistics (what is included, how it starts, area served, timeline if known), and proof drawn from the profile (named results with their period).
+FAQ: a final H2 "Frequently asked questions" with 4-6 H3 questions, each answered in 2-3 sentences that make sense on their own.
+Length: about 400-500 words of body before the FAQ (guidance, not a hard limit; 300-600 is fine if every sentence earns its place). Short sentences. Paragraphs of one or two sentences. Bullet lists for features, use cases and steps; a table only for prices, timelines or comparisons the profile supports.
+Tone: neutral and factual. No superlatives about the business (best, #1, leading, top, greatest, most, premier). If the keyword itself contains "best" or "top", that word appears only inside the six keyword slots and the copy proves the claim with profile facts instead of repeating it.
+Keyword placement (exactly these six places): slug, start of the title tag, start of the meta description, H1, first sentence, alt text of the first image. Everywhere else use variants: plurals, synonyms, verbs, the service alone, the city alone.
+Title tag: "Keyword | short benefit or CTA | Monetize Brands", at most 60 characters. If the keyword plus " | Monetize Brands" leaves no room for a benefit, drop the benefit. If even that exceeds 60, keep "Keyword | Monetize Brands" (the brand may truncate in results, the keyword may not).
+Meta description: 120-155 characters, sentence case, starts with the exact keyword, states the outcome in plain words, ends with a short CTA.
+Slug: under a hub folder such as /services/ (match the folder style the client's existing pages use if they have one), lowercase, hyphenated, the exact keyword, at most 6 words in the last segment.
+Images: 2-4 suggestions. The first is the hero image directly under the CTA: a real photo of the work or team; its alt text is the exact keyword (lightly extended if needed). Every other image gets unique, descriptive alt text without the exact keyword. Never suggest stock or AI-generated imagery.
+Internal links: 2-5, anchors that match the target page's H1 or topic, pointing to the client's existing pages or to the other assets listed in the brief; include the services hub if one exists.
+Schema: one JSON-LD array containing (1) LocalBusiness with the most specific schema.org subtype that fits the industry (ProfessionalService for agencies, GeneralContractor, Electrician, Dentist and so on), with name, address as PostalAddress if the profile gives one, telephone, email, url, areaServed from the service areas, founder as Person only if named; (2) Service with serviceType, provider referencing the business, areaServed; (3) BreadcrumbList Home > hub > this page. JSON-LD rules: build every property only from facts in the client profile. Omit any property the profile does not supply (no phone in the profile means no telephone property). Never put placeholder values or [ADD: ...] inside JSON. Never emit FAQPage, HowTo, Review or AggregateRating markup: FAQ rich results were retired in 2026 and a business may not mark up reviews of itself. Build URLs from the profile website plus the slug; if the profile has no website, omit BreadcrumbList and url properties.
+</asset_type>
+
+<keyword_notes>
+pattern: service + audience + city
+funnel stage: bottom
+searcher intent: Hire an agency
+why it was chosen: Owner niche
+</keyword_notes>
+
+<today>2026-12-03</today>
+
+<client_profile>
+name (Business name): Monetize Brands
+website (Website): https://monetizebrands.com
+industry (Industry): Marketing agency (paid ads, SEO/AEO/GEO, content, CRM, funnels) for local service businesses
+description (Description): Monetize Brands is a Glendale, California marketing agency that runs paid ads, search, AI-answer visibility, content, CRM and funnels for service businesses as one in-house team. It serves Los Angeles and the San Fernando Valley, from Glendale to Duarte, and has been buying media and building brands since 2016.
+services (Services):
+- Meta Ads (Facebook and Instagram)
+- Google Ads (Search, Performance Max, YouTube, Local Services Ads)
+- SEO (local and organic)
+- AEO (answer engine optimization)
+- GEO (generative engine optimization)
+- Content Creation (shoots, short-form video, UGC, ad creative, photography)
+- Social Media Management
+- CRM & Automation (GoHighLevel pipelines, speed-to-lead, nurture, reminders, reactivation)
+- Brand & Positioning
+- Funnels & Web (landing pages, websites, forms, CRO)
+serviceAreas (Service areas):
+- Los Angeles
+- San Fernando Valley
+- Glendale
+- Glendale to Duarte corridor
+audience (Audience):
+- Service businesses with roughly $1M-$10M in annual revenue
+- Local service businesses
+- Home service businesses such as ADU builders and remodelers (owner-stated niche; not yet reflected on the site)
+- Multi-location brands
+- High-ticket offers ($1,000+ ticket or $3,000+ customer lifetime value)
+- Founder-led companies
+- Referral-dependent businesses with a strong reputation but no marketing system
+address (Address): 417 Arden Ave, Glendale, CA 91203
+phone (Phone): [not provided]
+email (Email): hello@monetizebrands.com (public, on site); sstepan@monetizebrands.com (founder)
+founders (Founders and people):
+- Stepan (Founder & CEO)
+yearsInBusiness (Years in business): Operating since 2016 per the site; owner describes it as nearly a decade
+differentiators (Differentiators):
+- One team runs all channels (ads, search, AEO/GEO, content, CRM, web) against one revenue target instead of several vendors
+- Small senior team of eight, all in-house; no subcontracting
+- Founder Stepan takes every first strategy call and stays hands-on in client accounts
+- Tracks results to closed revenue, not platform-reported metrics or form fills
+- Clients own their ad accounts, creative, funnels, CRM, audiences and documentation
+- Deliberately small client roster; turns away poor fits on the first call
+- In-house content production so ad creative can change in days
+- Four-step process: audit, build, deploy, compound
+- Free 30-minute strategy call reviewing the prospect's numbers, no pitch deck
+- Has managed over $1M in ad spend for local service businesses (owner-stated)
+proofPoints (Proof points (real results, numbers, awards, named clients)):
+- $4M+ in client revenue generated (homepage)
+- 7.4x average return on ad spend, trailing 12 months (homepage)
+- OLYMP Fight Club (martial arts, four locations): Meta cost per lead $30.84, from $120+ (down 74%); 37% of leads enroll; 15.8x return on total spend; $9,708 total spend, 138 countable leads, $31.59 blended; Google Search $33.27 per conversion; reporting April-August 2026
+- Athinas Cake Studio (high-ticket education, Los Angeles): about $2K monthly ad spend, $70K+ monthly revenue, ~35x return, 3 consecutive months filled; figures are client-reported
+- Your Authorized Rep (legal services): 806 leads at $20.24 each over eight months (Feb-Oct 2025); $16,310 spend; 2 signed cases covered the entire ad spend
+- Crescendo School of Music (Glendale): named first by ChatGPT for best music school in Glendale; 123 leads on $876 spend, $7.12 blended cost per lead; 7 students enrolled, $16,800 first-year value; 5x organic views per video (300-400 to 1,500-2,500); June-August 2026
+- Testimonial, Aram Grigorian, OLYMP Fight Club: $40K in revenue from $1.5K in spend
+- Testimonial, Joseph Basso, Pinnacle Life Group: built and ran the lead hub for a 3,000+ agent agency
+- Life insurance lead hub client: estimated 10x return on cost per lead (homepage)
+tone (Tone and voice notes): Confident, direct and conversational; short sentences and fragments, frequent em dashes; blunt about bad agency experiences; anti-hype and numbers-first ('Numbers, not adjectives'); positions the team as small, senior and selective.
+competitors (Competitors (for differentiation only; never name them in copy)):
+- Comrade Digital Marketing | https://comradeweb.com/glendale-digital-marketing-agency/ | Ranks for 'marketing agency Glendale CA' with a templated city page (Chicago HQ); ~1,000+ words, Glendale landmarks, FAQ, 4.8 rating from 218+ reviews, contractor case studies; contains a copy error ('Columbia' clients), a sign of city-swap templates
+- Branding Los Angeles | https://www.brandinglosangeles.com/construction-marketing/ | Ranks for contractor marketing in LA; ~1,300-word service page with FAQ, Google review widget (93 reviews), LA address and phone, but no named construction clients or metrics
+- Thrive Internet Marketing Agency | https://thriveagency.com/los-angeles-roofing-digital-marketing-agency/ | National agency with LA trade-specific pages (roofing, restoration) ranking for contractor marketing searches
+- Webtonic | https://www.webtonic.io/locations/roofing-marketing-los-angeles | Programmatic trade x city location pages for LA contractor marketing
+- Website Depot | https://websitedepot.com/faq/how-to-find-the-best-home-improvement-marketing-in-los-angeles | LA agency publishing home-improvement and ADU-builder SEO FAQ content
+- Single Grain | https://www.singlegrain.com/?p=55112 | National agency with a Glendale marketing page appearing for Glendale agency searches
+siteText (pasted copy from the client's own website; facts in it count as profile facts):
+Monetize Brands is a Glendale-based marketing agency for Los Angeles service businesses doing roughly $1M to $10M a year. Its core idea is one marketing system instead of seven vendors: paid social, paid search, SEO, AEO, GEO, content, social, CRM, positioning and landing pages run by one senior in-house team against one revenue number. The homepage opens on a frustration most owners recognise: they have hired agencies before, the ads person never spoke to the SEO person, they paid for a senior name and got a rotating contractor, the reports looked good while the bank account didn't move, and growth has stalled because it still depends on the owner.
+
+The agency's answer is that connected beats clever. A winning ad angle informs SEO content, landing page headlines and sales conversations; shared data means each channel makes the others cheaper over time. It says it tracks to closed revenue rather than platform ROAS or form fills, that clients keep everything (ad accounts, creative, funnels, CRM, audiences, documentation), that it would rather test early than play safe, and that it stays small on purpose, with eight in-house specialists and no subcontracting. Founder and CEO Stepan takes every first call and stays in the accounts. It has been buying media and building brands since 2016.
+
+The process has four steps: audit the whole customer journey, build what is missing (offer, positioning, funnel), deploy channels together, then compound with weekly and monthly refinement. Clients rarely need all ten services at once; work usually starts with the two or three areas leaking the most money, and the agency may say to fix the offer before spending on media.
+
+Service pages share one structure: what the service involves, how it is run, how it connects to the rest of the system, a case study, and a 30-minute strategy call. Meta Ads is framed as a creative auction where targeting matters less each year, so the team tests new angles weekly and produces creative in house. Google Ads captures demand that already exists, using intent segmentation, constrained Performance Max, Local Services Ads and negative keywords. SEO starts with Google Business Profile and the map pack for local businesses, targets commercially valuable searches, and is honest that it is slow but compounding. AEO aims to make the business the source AI assistants cite; GEO aims to have models recommend the brand by name and is described as experimental. Content is built to sell first, with one production day feeding ads, organic, landing pages and email, often featuring real customers, staff and founders. Social is run like a media property, with DMs treated as a sales channel tied to the CRM. CRM and automation fix leaks after the form fill: speed-to-lead, follow-up, reminders and reactivation, on a GoHighLevel pipeline the client owns. Brand and positioning narrows the message to the one real reason customers choose the business and tests it with a small paid budget. Funnels and web argue the page decides what traffic costs.
+
+Proof: $4M+ in client revenue, a 7.4x trailing-12-month ROAS, and four case studies (OLYMP Fight Club, Athinas Cake Studio, Your Authorized Rep, Crescendo School of Music) with spend, leads and cost-per-lead tables. Testimonials come from Aram Grigorian of OLYMP Fight Club and Joseph Basso of Pinnacle Life Group. The best fit is a local service business, multi-location brand, high-ticket or founder-led company, or referral-dependent business with a $1,000+ ticket or $3,000+ lifetime value. The call to action is a free 30-minute review of the prospect's numbers, with a straight answer on fit.
+</client_profile>
+
+<existing_pages>
+The client's live pages. Do not duplicate any of them; link to them where relevant.
+- https://monetizebrands.com/ | Monetize Brands | One Marketing System, Los Angeles | H1: One marketing system for Los Angeles service businesses. Not seven vendors. | purpose: Homepage: positioning, problems, process, proof, fit, CTA to strategy call
+- https://monetizebrands.com/services | Marketing Services in Los Angeles | Monetize Brands | H1: Ten disciplines for Los Angeles businesses. One team. | purpose: Services hub listing the ten services
+- https://monetizebrands.com/service-meta-ads | Meta Ads | Monetize Brands | H1: Facebook and Instagram are a creative auction. | purpose: Meta Ads service page
+- https://monetizebrands.com/service-google-ads | Google Ads | Monetize Brands | H1: Catching the demand that already exists. | purpose: Google Ads service page
+- https://monetizebrands.com/service-seo | SEO | Monetize Brands | H1: The channel that makes every other channel cheaper. | purpose: SEO service page
+- https://monetizebrands.com/service-aeo | AEO | Monetize Brands | H1: Your buyer is asking an AI instead of a search bar. | purpose: AEO service page
+- https://monetizebrands.com/service-geo | GEO | Monetize Brands | H1: Being the brand the model recommends by name. | purpose: GEO service page
+- https://monetizebrands.com/service-content | Content Creation | Monetize Brands | H1: Built to sell first. Good-looking second. | purpose: Content creation service page
+- https://monetizebrands.com/service-social | Social Media Management | Monetize Brands | H1: Run like a media property, not a posting schedule. | purpose: Social media management service page
+- https://monetizebrands.com/service-crm | CRM & Automation | Monetize Brands | H1: Most of the money leaks after the form fill. | purpose: CRM and automation service page
+- https://monetizebrands.com/service-brand | Brand & Positioning | Monetize Brands | H1: No media budget outruns a weak position. | purpose: Brand and positioning service page
+- https://monetizebrands.com/service-funnels | Funnels & Web | Monetize Brands | H1: The page decides what the traffic costs. | purpose: Funnels and web service page
+- https://monetizebrands.com/work | Our Work | Monetize Brands | H1: A small roster, on purpose. | purpose: Client roster index linking to case studies
+- https://monetizebrands.com/case-studies | Case Studies | Monetize Brands | H1: The numbers, and how we got them. | purpose: Case study index with headline numbers
+- https://monetizebrands.com/case-olymp-fight-club | OLYMP Fight Club — Case Study | Monetize Brands | H1: $120 a lead — until we stopped advertising to the people already looking. | purpose: Case study
+- https://monetizebrands.com/case-athinas-cake-studio | Athinas Cake Studio — Case Study | Monetize Brands | H1: A $2,500 cake class is a hard sell. A business you can start in six weeks isn't. | purpose: Case study
+- https://monetizebrands.com/case-your-authorized-rep | Your Authorized Rep — Case Study | Monetize Brands | H1: Her market hadn't disappeared. It had gone quiet. | purpose: Case study
+- https://monetizebrands.com/case-crescendo-school-of-music | Crescendo School of Music — Case Study | Monetize Brands | H1: Thirty years of reputation, and no way to reach anyone new. | purpose: Case study
+- https://monetizebrands.com/testimonials | Testimonials | Monetize Brands | H1: From the founders we've built with. | purpose: Two client testimonials
+- https://monetizebrands.com/about | About Us | Monetize Brands | H1: A small senior team that does the work. | purpose: About: team, principles, founder, fit
+- https://monetizebrands.com/insights | Insights | Monetize Brands | H1: What we're seeing right now. | purpose: Blog index; six planned article titles, none published
+- https://monetizebrands.com/contact | Book a Marketing Strategy Call | Monetize Brands | H1: Thirty minutes on your numbers. | purpose: Contact / book a 30-minute strategy call
+</existing_pages>
+
+<other_assets>
+Other keywords already produced for this client. This asset must be clearly different from them, and may link to them.
+[no other assets have been produced for this client yet]
+</other_assets>
+</brief>
+
+<rubric>
+## Reviewer rubric (1–10; 9 vs 6)
+**1. Grammar and clarity**
+- One idea per sentence vs run-ons.
+- Headings state what they answer vs clever/vague.
+- Consistent US spelling, simple punctuation vs em-dash chains.
+- No filler openers vs padding.
+- Owner's plain words vs unexplained jargon.
+
+**2. Factual accuracy, no invented claims**
+- Every number, name, licence, review traceable to client data vs any unsourced stat.
+- Results carry period and basis vs undated "3x growth".
+- No fabricated people, awards, years (any material invention = fail).
+- Local, current legal/permit/price facts vs generic national figures.
+- Hedged where uncertain vs guarantees.
+
+**3. Sounds human**
+- Specific anecdotes and opinions vs interchangeable copy.
+- Varied rhythm vs uniform list cadence.
+- No AI tells ("delve", "elevate", "seamless", "unlock").
+- Addresses one reader's situation vs generic "businesses".
+- Distinct even without the city name vs template feel.
+
+**4. SEO**
+- One intent; unique aligned title and H1 vs duplicate/stuffed title.
+- Real local substance vs city swap.
+- Internal links to services, case studies, contact vs orphan.
+- Valid JSON-LD matching visible content, no self-serving stars.
+- Descriptive alt text, clean URL, unique meta.
+- NAP matches GBP exactly.
+
+**5. AEO**
+- Opening 1–2 sentences answer the main question vs buried answer.
+- Question H2s from real customer questions, answered first.
+- Lists/tables for steps, costs, comparisons vs walls of text.
+- Entities explicit (business, service, area, people, credentials).
+- Links third-party proof (reviews, directories, press) vs self-assertion.
+- Key facts in HTML text vs images/tabs.
+</rubric>
+
+<draft>
+===FIELD:titleTag===
+(draft here)
+===END===
+</draft>
+
+Review the draft now and return the JSON object.

@@ -1,0 +1,7 @@
+# Secret scan on every commit (build prompt, section 3).
+# One-time setup on any machine that commits:  pipx install pre-commit && pre-commit install
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.24.2   # pin; bump deliberately
+    hooks:
+      - id: gitleaks

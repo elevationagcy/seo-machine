@@ -1,0 +1,454 @@
+{
+ "client": {
+  "name": "Monetize Brands",
+  "website": "https://monetizebrands.com",
+  "industry": "Marketing agency (paid ads, SEO/AEO/GEO, content, CRM, funnels) for local service businesses",
+  "description": "Monetize Brands is a Glendale, California marketing agency that runs paid ads, search, AI-answer visibility, content, CRM and funnels for service businesses as one in-house team. It serves Los Angeles and the San Fernando Valley, from Glendale to Duarte, and has been buying media and building brands since 2016.",
+  "services": [
+   "Meta Ads (Facebook and Instagram)",
+   "Google Ads (Search, Performance Max, YouTube, Local Services Ads)",
+   "SEO (local and organic)",
+   "AEO (answer engine optimization)",
+   "GEO (generative engine optimization)",
+   "Content Creation (shoots, short-form video, UGC, ad creative, photography)",
+   "Social Media Management",
+   "CRM & Automation (GoHighLevel pipelines, speed-to-lead, nurture, reminders, reactivation)",
+   "Brand & Positioning",
+   "Funnels & Web (landing pages, websites, forms, CRO)"
+  ],
+  "serviceAreas": [
+   "Los Angeles",
+   "San Fernando Valley",
+   "Glendale",
+   "Glendale to Duarte corridor"
+  ],
+  "audience": [
+   "Service businesses with roughly $1M-$10M in annual revenue",
+   "Local service businesses",
+   "Home service businesses such as ADU builders and remodelers (owner-stated niche; not yet reflected on the site)",
+   "Multi-location brands",
+   "High-ticket offers ($1,000+ ticket or $3,000+ customer lifetime value)",
+   "Founder-led companies",
+   "Referral-dependent businesses with a strong reputation but no marketing system"
+  ],
+  "address": "417 Arden Ave, Glendale, CA 91203",
+  "phone": "",
+  "email": "hello@monetizebrands.com (public, on site); sstepan@monetizebrands.com (founder)",
+  "founders": [
+   "Stepan (Founder & CEO)"
+  ],
+  "yearsInBusiness": "Operating since 2016 per the site; owner describes it as nearly a decade",
+  "differentiators": [
+   "One team runs all channels (ads, search, AEO/GEO, content, CRM, web) against one revenue target instead of several vendors",
+   "Small senior team of eight, all in-house; no subcontracting",
+   "Founder Stepan takes every first strategy call and stays hands-on in client accounts",
+   "Tracks results to closed revenue, not platform-reported metrics or form fills",
+   "Clients own their ad accounts, creative, funnels, CRM, audiences and documentation",
+   "Deliberately small client roster; turns away poor fits on the first call",
+   "In-house content production so ad creative can change in days",
+   "Four-step process: audit, build, deploy, compound",
+   "Free 30-minute strategy call reviewing the prospect's numbers, no pitch deck",
+   "Has managed over $1M in ad spend for local service businesses (owner-stated)"
+  ],
+  "proofPoints": [
+   "$4M+ in client revenue generated (homepage)",
+   "7.4x average return on ad spend, trailing 12 months (homepage)",
+   "OLYMP Fight Club (martial arts, four locations): Meta cost per lead $30.84, from $120+ (down 74%); 37% of leads enroll; 15.8x return on total spend; $9,708 total spend, 138 countable leads, $31.59 blended; Google Search $33.27 per conversion; reporting April-August 2026",
+   "Athinas Cake Studio (high-ticket education, Los Angeles): about $2K monthly ad spend, $70K+ monthly revenue, ~35x return, 3 consecutive months filled; figures are client-reported",
+   "Your Authorized Rep (legal services): 806 leads at $20.24 each over eight months (Feb-Oct 2025); $16,310 spend; 2 signed cases covered the entire ad spend",
+   "Crescendo School of Music (Glendale): named first by ChatGPT for best music school in Glendale; 123 leads on $876 spend, $7.12 blended cost per lead; 7 students enrolled, $16,800 first-year value; 5x organic views per video (300-400 to 1,500-2,500); June-August 2026",
+   "Testimonial, Aram Grigorian, OLYMP Fight Club: $40K in revenue from $1.5K in spend",
+   "Testimonial, Joseph Basso, Pinnacle Life Group: built and ran the lead hub for a 3,000+ agent agency",
+   "Life insurance lead hub client: estimated 10x return on cost per lead (homepage)"
+  ],
+  "tone": "Confident, direct and conversational; short sentences and fragments, frequent em dashes; blunt about bad agency experiences; anti-hype and numbers-first ('Numbers, not adjectives'); positions the team as small, senior and selective.",
+  "existingPages": [
+   {
+    "url": "https://monetizebrands.com/",
+    "title": "Monetize Brands | One Marketing System, Los Angeles",
+    "h1": "One marketing system for Los Angeles service businesses. Not seven vendors.",
+    "purpose": "Homepage: positioning, problems, process, proof, fit, CTA to strategy call"
+   },
+   {
+    "url": "https://monetizebrands.com/services",
+    "title": "Marketing Services in Los Angeles | Monetize Brands",
+    "h1": "Ten disciplines for Los Angeles businesses. One team.",
+    "purpose": "Services hub listing the ten services"
+   },
+   {
+    "url": "https://monetizebrands.com/service-meta-ads",
+    "title": "Meta Ads | Monetize Brands",
+    "h1": "Facebook and Instagram are a creative auction.",
+    "purpose": "Meta Ads service page"
+   },
+   {
+    "url": "https://monetizebrands.com/service-google-ads",
+    "title": "Google Ads | Monetize Brands",
+    "h1": "Catching the demand that already exists.",
+    "purpose": "Google Ads service page"
+   },
+   {
+    "url": "https://monetizebrands.com/service-seo",
+    "title": "SEO | Monetize Brands",
+    "h1": "The channel that makes every other channel cheaper.",
+    "purpose": "SEO service page"
+   },
+   {
+    "url": "https://monetizebrands.com/service-aeo",
+    "title": "AEO | Monetize Brands",
+    "h1": "Your buyer is asking an AI instead of a search bar.",
+    "purpose": "AEO service page"
+   },
+   {
+    "url": "https://monetizebrands.com/service-geo",
+    "title": "GEO | Monetize Brands",
+    "h1": "Being the brand the model recommends by name.",
+    "purpose": "GEO service page"
+   },
+   {
+    "url": "https://monetizebrands.com/service-content",
+    "title": "Content Creation | Monetize Brands",
+    "h1": "Built to sell first. Good-looking second.",
+    "purpose": "Content creation service page"
+   },
+   {
+    "url": "https://monetizebrands.com/service-social",
+    "title": "Social Media Management | Monetize Brands",
+    "h1": "Run like a media property, not a posting schedule.",
+    "purpose": "Social media management service page"
+   },
+   {
+    "url": "https://monetizebrands.com/service-crm",
+    "title": "CRM & Automation | Monetize Brands",
+    "h1": "Most of the money leaks after the form fill.",
+    "purpose": "CRM and automation service page"
+   },
+   {
+    "url": "https://monetizebrands.com/service-brand",
+    "title": "Brand & Positioning | Monetize Brands",
+    "h1": "No media budget outruns a weak position.",
+    "purpose": "Brand and positioning service page"
+   },
+   {
+    "url": "https://monetizebrands.com/service-funnels",
+    "title": "Funnels & Web | Monetize Brands",
+    "h1": "The page decides what the traffic costs.",
+    "purpose": "Funnels and web service page"
+   },
+   {
+    "url": "https://monetizebrands.com/work",
+    "title": "Our Work | Monetize Brands",
+    "h1": "A small roster, on purpose.",
+    "purpose": "Client roster index linking to case studies"
+   },
+   {
+    "url": "https://monetizebrands.com/case-studies",
+    "title": "Case Studies | Monetize Brands",
+    "h1": "The numbers, and how we got them.",
+    "purpose": "Case study index with headline numbers"
+   },
+   {
+    "url": "https://monetizebrands.com/case-olymp-fight-club",
+    "title": "OLYMP Fight Club \u2014 Case Study | Monetize Brands",
+    "h1": "$120 a lead \u2014 until we stopped advertising to the people already looking.",
+    "purpose": "Case study"
+   },
+   {
+    "url": "https://monetizebrands.com/case-athinas-cake-studio",
+    "title": "Athinas Cake Studio \u2014 Case Study | Monetize Brands",
+    "h1": "A $2,500 cake class is a hard sell. A business you can start in six weeks isn't.",
+    "purpose": "Case study"
+   },
+   {
+    "url": "https://monetizebrands.com/case-your-authorized-rep",
+    "title": "Your Authorized Rep \u2014 Case Study | Monetize Brands",
+    "h1": "Her market hadn't disappeared. It had gone quiet.",
+    "purpose": "Case study"
+   },
+   {
+    "url": "https://monetizebrands.com/case-crescendo-school-of-music",
+    "title": "Crescendo School of Music \u2014 Case Study | Monetize Brands",
+    "h1": "Thirty years of reputation, and no way to reach anyone new.",
+    "purpose": "Case study"
+   },
+   {
+    "url": "https://monetizebrands.com/testimonials",
+    "title": "Testimonials | Monetize Brands",
+    "h1": "From the founders we've built with.",
+    "purpose": "Two client testimonials"
+   },
+   {
+    "url": "https://monetizebrands.com/about",
+    "title": "About Us | Monetize Brands",
+    "h1": "A small senior team that does the work.",
+    "purpose": "About: team, principles, founder, fit"
+   },
+   {
+    "url": "https://monetizebrands.com/insights",
+    "title": "Insights | Monetize Brands",
+    "h1": "What we're seeing right now.",
+    "purpose": "Blog index; six planned article titles, none published"
+   },
+   {
+    "url": "https://monetizebrands.com/contact",
+    "title": "Book a Marketing Strategy Call | Monetize Brands",
+    "h1": "Thirty minutes on your numbers.",
+    "purpose": "Contact / book a 30-minute strategy call"
+   }
+  ],
+  "siteText": "Monetize Brands is a Glendale-based marketing agency for Los Angeles service businesses doing roughly $1M to $10M a year. Its core idea is one marketing system instead of seven vendors: paid social, paid search, SEO, AEO, GEO, content, social, CRM, positioning and landing pages run by one senior in-house team against one revenue number. The homepage opens on a frustration most owners recognise: they have hired agencies before, the ads person never spoke to the SEO person, they paid for a senior name and got a rotating contractor, the reports looked good while the bank account didn't move, and growth has stalled because it still depends on the owner.\n\nThe agency's answer is that connected beats clever. A winning ad angle informs SEO content, landing page headlines and sales conversations; shared data means each channel makes the others cheaper over time. It says it tracks to closed revenue rather than platform ROAS or form fills, that clients keep everything (ad accounts, creative, funnels, CRM, audiences, documentation), that it would rather test early than play safe, and that it stays small on purpose, with eight in-house specialists and no subcontracting. Founder and CEO Stepan takes every first call and stays in the accounts. It has been buying media and building brands since 2016.\n\nThe process has four steps: audit the whole customer journey, build what is missing (offer, positioning, funnel), deploy channels together, then compound with weekly and monthly refinement. Clients rarely need all ten services at once; work usually starts with the two or three areas leaking the most money, and the agency may say to fix the offer before spending on media.\n\nService pages share one structure: what the service involves, how it is run, how it connects to the rest of the system, a case study, and a 30-minute strategy call. Meta Ads is framed as a creative auction where targeting matters less each year, so the team tests new angles weekly and produces creative in house. Google Ads captures demand that already exists, using intent segmentation, constrained Performance Max, Local Services Ads and negative keywords. SEO starts with Google Business Profile and the map pack for local businesses, targets commercially valuable searches, and is honest that it is slow but compounding. AEO aims to make the business the source AI assistants cite; GEO aims to have models recommend the brand by name and is described as experimental. Content is built to sell first, with one production day feeding ads, organic, landing pages and email, often featuring real customers, staff and founders. Social is run like a media property, with DMs treated as a sales channel tied to the CRM. CRM and automation fix leaks after the form fill: speed-to-lead, follow-up, reminders and reactivation, on a GoHighLevel pipeline the client owns. Brand and positioning narrows the message to the one real reason customers choose the business and tests it with a small paid budget. Funnels and web argue the page decides what traffic costs.\n\nProof: $4M+ in client revenue, a 7.4x trailing-12-month ROAS, and four case studies (OLYMP Fight Club, Athinas Cake Studio, Your Authorized Rep, Crescendo School of Music) with spend, leads and cost-per-lead tables. Testimonials come from Aram Grigorian of OLYMP Fight Club and Joseph Basso of Pinnacle Life Group. The best fit is a local service business, multi-location brand, high-ticket or founder-led company, or referral-dependent business with a $1,000+ ticket or $3,000+ lifetime value. The call to action is a free 30-minute review of the prospect's numbers, with a straight answer on fit.",
+  "competitors": [
+   {
+    "name": "Comrade Digital Marketing",
+    "url": "https://comradeweb.com/glendale-digital-marketing-agency/",
+    "note": "Ranks for 'marketing agency Glendale CA' with a templated city page (Chicago HQ); ~1,000+ words, Glendale landmarks, FAQ, 4.8 rating from 218+ reviews, contractor case studies; contains a copy error ('Columbia' clients), a sign of city-swap templates"
+   },
+   {
+    "name": "Branding Los Angeles",
+    "url": "https://www.brandinglosangeles.com/construction-marketing/",
+    "note": "Ranks for contractor marketing in LA; ~1,300-word service page with FAQ, Google review widget (93 reviews), LA address and phone, but no named construction clients or metrics"
+   },
+   {
+    "name": "Thrive Internet Marketing Agency",
+    "url": "https://thriveagency.com/los-angeles-roofing-digital-marketing-agency/",
+    "note": "National agency with LA trade-specific pages (roofing, restoration) ranking for contractor marketing searches"
+   },
+   {
+    "name": "Webtonic",
+    "url": "https://www.webtonic.io/locations/roofing-marketing-los-angeles",
+    "note": "Programmatic trade x city location pages for LA contractor marketing"
+   },
+   {
+    "name": "Website Depot",
+    "url": "https://websitedepot.com/faq/how-to-find-the-best-home-improvement-marketing-in-los-angeles",
+    "note": "LA agency publishing home-improvement and ADU-builder SEO FAQ content"
+   },
+   {
+    "name": "Single Grain",
+    "url": "https://www.singlegrain.com/?p=55112",
+    "note": "National agency with a Glendale marketing page appearing for Glendale agency searches"
+   }
+  ],
+  "keywords": [
+   {
+    "id": "kw_a1",
+    "keyword": "meta ads agency los angeles",
+    "pattern": "service + city",
+    "funnel": "bottom",
+    "intent": "Hire",
+    "assetType": "landing",
+    "priority": 1,
+    "rationale": "Core",
+    "cannibalizes": "https://monetizebrands.com/service-meta-ads",
+    "sameIntentAs": "",
+    "status": "done",
+    "source": "ai",
+    "addedAt": "2026-12-03T19:00:00.000Z",
+    "assetId": "monetize-brands-meta-ads-agency-los-angeles-landing-v1",
+    "bestScore": 9.2
+   },
+   {
+    "id": "kw_a2",
+    "keyword": "seo agency glendale",
+    "pattern": "",
+    "funnel": "",
+    "intent": "",
+    "assetType": "landing",
+    "priority": null,
+    "rationale": "",
+    "cannibalizes": "",
+    "sameIntentAs": "",
+    "status": "new",
+    "source": "manual",
+    "addedAt": "2026-12-03T19:00:00.000Z"
+   }
+  ],
+  "createdAt": "2026-12-03T19:00:00.000Z",
+  "updatedAt": "2026-12-03T19:00:00.000Z"
+ },
+ "asset": {
+  "clientId": "monetize-brands",
+  "keyword": "meta ads agency los angeles",
+  "keywordId": "kw_a1",
+  "assetType": "landing",
+  "createdAt": "2026-12-03T19:10:00.000Z",
+  "status": "passed",
+  "target": 9,
+  "before": 6.2,
+  "after": 9.2,
+  "rounds": 2,
+  "possiblyTruncated": false,
+  "final": {
+   "titleTag": "Meta Ads Agency Los Angeles | Monetize Brands",
+   "metaDescription": "Meta ads agency Los Angeles from Monetize Brands, one in-house team serving Los Angeles. See real client numbers, then book a free call.",
+   "slug": "/services/meta-ads-agency-los-angeles",
+   "h1": "Meta Ads Agency Los Angeles",
+   "primaryKeyword": "meta ads agency los angeles",
+   "secondaryKeywords": [],
+   "internalLinks": [
+    {
+     "anchor": "Services",
+     "targetUrlOrPageIdea": "https://monetizebrands.com/services"
+    }
+   ],
+   "images": [
+    {
+     "placement": "hero",
+     "description": "Team",
+     "altText": "meta ads agency los angeles team"
+    }
+   ],
+   "schema": [
+    "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"ProfessionalService\",\n  \"name\": \"Monetize Brands\"\n}"
+   ],
+   "schemaNotes": "",
+   "markdown": "# Meta Ads Agency Los Angeles\n\nMeta ads agency Los Angeles service from Monetize Brands for owner-led service companies in Los Angeles.\n\n[Book a free strategy call](https://monetizebrands.com/contact)\n\n## Who is this for?\n\nOwners with a strong reputation. OLYMP Fight Club cut Meta cost per lead to $30.84.\n\n## Frequently asked questions\n\n### Is the first call free?\n\nYes. Phone: [ADD: business phone number]\n"
+  },
+  "firstDraft": {
+   "titleTag": "Meta Ads Agency Los Angeles | Monetize Brands",
+   "metaDescription": "Meta ads agency Los Angeles from Monetize Brands, one in-house team serving Los Angeles. See real client numbers, then book a free call.",
+   "slug": "/services/meta-ads-agency-los-angeles",
+   "h1": "Meta Ads Agency Los Angeles",
+   "primaryKeyword": "meta ads agency los angeles",
+   "secondaryKeywords": [],
+   "internalLinks": [
+    {
+     "anchor": "Services",
+     "targetUrlOrPageIdea": "https://monetizebrands.com/services"
+    }
+   ],
+   "images": [
+    {
+     "placement": "hero",
+     "description": "Team",
+     "altText": "meta ads agency los angeles team"
+    }
+   ],
+   "schema": [
+    "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"ProfessionalService\",\n  \"name\": \"Monetize Brands\"\n}"
+   ],
+   "schemaNotes": "",
+   "markdown": "# Meta Ads Agency Los Angeles\n\nMeta ads agency Los Angeles service from Monetize Brands for owner-led service companies in Los Angeles.\n\n[Book a free strategy call](https://monetizebrands.com/contact)\n\n## Who is this for?\n\nOwners with a strong reputation. OLYMP Fight Club cut Meta cost per lead to $30.84.\n\n## Frequently asked questions\n\n### Is the first call free?\n\nYes. Phone: [ADD: business phone number]\n\nIt's not just ads, it's a system."
+  },
+  "history": [
+   {
+    "round": 0,
+    "kind": "draft",
+    "at": "2026-12-03T19:10:00.000Z",
+    "scores": {
+     "grammar": 9.4,
+     "accuracy": 9.2,
+     "human": 9,
+     "seo": 9.3,
+     "aeo": 9.1
+    },
+    "rawScores": {
+     "grammar": 9.4,
+     "accuracy": 9.2,
+     "human": 9,
+     "seo": 9.3,
+     "aeo": 9.1
+    },
+    "overall": 6.2,
+    "modelOverall": 9.2,
+    "caps": [],
+    "issues": [
+     {
+      "criterion": "seo",
+      "severity": "low",
+      "quote": "",
+      "fix": "One more internal link."
+     }
+    ],
+    "lintIssues": [],
+    "inventedClaims": [],
+    "missingFacts": [
+     "Business phone number"
+    ],
+    "clientFactsUsed": [
+     "a",
+     "b",
+     "c"
+    ],
+    "verdict": "Good.",
+    "similarity": {
+     "score": 0,
+     "id": null,
+     "keyword": null
+    },
+    "words": 80
+   },
+   {
+    "round": 0,
+    "kind": "draft",
+    "at": "2026-12-03T19:10:00.000Z",
+    "scores": {
+     "grammar": 9.4,
+     "accuracy": 9.2,
+     "human": 9,
+     "seo": 9.3,
+     "aeo": 9.1
+    },
+    "rawScores": {
+     "grammar": 9.4,
+     "accuracy": 9.2,
+     "human": 9,
+     "seo": 9.3,
+     "aeo": 9.1
+    },
+    "overall": 9.2,
+    "modelOverall": 9.2,
+    "caps": [],
+    "issues": [
+     {
+      "criterion": "seo",
+      "severity": "low",
+      "quote": "",
+      "fix": "One more internal link."
+     }
+    ],
+    "lintIssues": [],
+    "inventedClaims": [],
+    "missingFacts": [
+     "Business phone number"
+    ],
+    "clientFactsUsed": [
+     "a",
+     "b",
+     "c"
+    ],
+    "verdict": "Good.",
+    "similarity": {
+     "score": 0,
+     "id": null,
+     "keyword": null
+    },
+    "words": 80
+   }
+  ],
+  "bestRound": 1,
+  "lint": [],
+  "placeholders": [
+   "[ADD: business phone number]"
+  ],
+  "similarity": {
+   "score": 0,
+   "id": null,
+   "keyword": null
+  },
+  "factChecked": false,
+  "published": false,
+  "notes": "v1 note",
+  "edited": false,
+  "updatedAt": "2026-12-03T19:10:00.000Z"
+ },
+ "assetId": "monetize-brands-meta-ads-agency-los-angeles-landing-v1",
+ "settings": {
+  "reviewPrompt": "V1 custom review prompt.",
+  "bannedPhrases": [
+   "unlock",
+   "synergy"
+  ],
+  "updatedAt": "2026-12-03T19:00:00.000Z"
+ }
+}

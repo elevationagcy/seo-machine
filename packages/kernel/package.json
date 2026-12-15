@@ -1,0 +1,27 @@
+{
+  "name": "@seo/kernel",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The v2 core (lint, scoring, distinctness, page audit, CSV, prompts, pipeline) loaded unchanged on the server",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "legacy",
+    "kb"
+  ],
+  "scripts": {
+    "build": "node scripts/build-source.mjs && tsc -p tsconfig.json",
+    "test": "npm run build && vitest run"
+  },
+  "dependencies": {
+    "linkedom": "^0.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "playwright-core": "^1.63.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

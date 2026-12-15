@@ -1,0 +1,72 @@
+PASS mock mode active
+PASS import preview table shown
+PASS imported client appears in switcher
+PASS client doc id is slug of name (monetize-brands)
+PASS imported doc keeps every fixture key and value
+PASS existing pages shown as url | title
+PASS autosave stored the edited phone
+PASS editor save is lossless for every untouched field (existingPages h1/purpose, competitors objects)
+PASS export JSON matches fixture shape
+PASS fill-profile shows a diff preview
+PASS top-of-funnel suggestion dropped
+PASS suggester sameIntentAs stored
+PASS volume disclaimer shown above table (v2 wording)
+PASS same-intent warning before queueing
+PASS no warning for distinct keywords
+PASS two jobs of different types queued [['meta ads agency los angeles', 'landing'], ['how much does google ads management cost', 'article']]
+PASS estimated calls shown (2 + 2 x 3 = 8)
+PASS scaled-content standing note shown
+PASS streaming text visible when expanded
+[{'k': 'meta ads agency los angeles', 's': 'done', 'r': {'before': 6.2, 'after': 9.2, 'status': 'passed'}}, {'k': 'how much does google ads management cost', 's': 'done', 'r': {'before': 6.2, 'after': 9.1, 'status': 'passed'}}]
+PASS both jobs done
+PASS landing score track before 6.2 -> after 9.2
+PASS score track rendered: 'Before\n6.2\n→\n8.1\n→\n8.9\n→\n9.1\nAfter'
+PASS pages-created-today counter = 2
+PASS library lists two assets
+PASS landing status passed (passed)
+PASS first draft kept separately from final
+PASS history has per-round scores
+PASS final has no em dash
+PASS final lint has no high issues []
+PASS tab preview has content
+PASS tab markdown has content
+PASS tab html has content
+PASS tab seo has content
+PASS tab schema has content
+PASS tab scorecard has content
+PASS tab first has content
+PASS HTML tab: clean fragment
+PASS scorecard shows 6.2 and 9.2
+PASS scorecard lists [ADD] placeholders
+PASS distinctness: nothing to compare yet
+PASS honesty note on scorecard
+PASS SEO fields with live character counts
+PASS schema: LocalBusiness subtype, no FAQPage block
+PASS publish disabled before fact-check
+PASS publish still disabled while [ADD] placeholders remain
+PASS markdown edit saved, lint re-run, no placeholders
+PASS publish enabled after fact-check and placeholders filled
+PASS asset marked published
+PASS notes saved (debounced)
+similarity {'score': 0.96, 'id': 'monetize-brands-meta-ads-agency-los-angeles-landing-mxo1gpvg', 'keyword': 'meta ads agency los angeles'} too similar
+PASS templated second landing page flagged too similar (0.96)
+PASS similarity issue sent to the reviser as a high lint issue
+PASS scorecard names the matched asset
+PASS rate limit pauses queue with message
+PASS Resume enabled after rate limit
+PASS job completes after Resume
+PASS truncated draft continued and joined
+PASS local pack lint clean []
+PASS Stop halts the queue
+PASS run another round appended a round (rounds=3, history=5)
+ROUND 9.1 [('draft', 6.2, {'grammar': 6.8, 'accuracy': 6, 'human': 5.8, 'seo': 6.4, 'aeo': 6}, [], ['Em/en dash used as punctuation. Rewrite as two sentences, a comma or a colon.', 'Banned phrase "seamless"', 'Contrast construction ("not X, it\'s Y" / "don\'t X, do Y")']), ('revise', 8.1, {'grammar': 8.4, 'accuracy': 8.2, 'human': 7.9, 'seo': 8, 'aeo': 8}, [], []), ('revise', 9.2, {'grammar': 9.4, 'accuracy': 9.2, 'human': 9, 'seo': 9.3, 'aeo': 9.1}, [], []), ('current', 9.1, {'grammar': 9.5, 'accuracy': 9.4, 'human': 9.2, 'seo': 8, 'aeo': 9.5}, ['seo capped at 8 (automatic check found a high-severity SEO problem)'], ['Reads like a variant of "seo for home service businesses" (5-word shingle similarity 0.96). Rewrite shared passages around what is specific to this keyword.']), ('revise', 9.1, {'grammar': 9.5, 'accuracy': 9.4, 'human': 9.2, 'seo': 8, 'aeo': 9.5}, ['seo capped at 8 (automatic check found a high-severity SEO problem)'], ['Reads like a variant of "seo for home service businesses" (5-word shingle similarity 1.00). Rewrite shared passages around what is specific to this keyword.'])] 4
+PASS final is the best-scoring version of the round (no regression)
+PASS first landing page now also flagged too similar against the templated second page
+PASS regenerate replaced the asset, kept notes, cleared publish
+PASS asset deleted via in-page confirm
+PASS house banned list saved to settings/house
+PASS assets persist after reload
+PASS zero console errors / native dialogs / network []
+PASS no page-level horizontal overflow in any screenshot []
+
+67/67 passed

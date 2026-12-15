@@ -1,0 +1,457 @@
+"""v2 end-to-end run with the mock sampler (#mock).
+
+Usage: python3 test_e2e_v2.py [width] [light|dark]
+Capture snapshots from pasted HTML, a hostile page, uploaded files; see audit findings; set overlaps and queue
+improve jobs from overlap decisions (one needing a capture first); run them; open the Changes tab; import keyword
+CSVs (Keyword Planner UTF-16, Ahrefs) and Search Console CSVs; see Results actions and run one; SERP notes;
+extra review criteria; a custom asset type created and run; client overrides in the exact prompt; revise with
+instructions; workflow fields; links map; technical checklist; AI answer checks; batch export.
+"""
+import json
+import sys
+from common import browser_page, shot, Checks, OVERFLOWS, FIXTURE
+from fixtures import REALISTIC_HTML, HOSTILE_HTML, KP_TSV, GSC_PAGES, GSC_PAGES_OLD, QUERY_PAGE_CSV, AHREFS_CSV
+
+W = int(sys.argv[1]) if len(sys.argv) > 1 else 1280
+SCHEME = sys.argv[2] if len(sys.argv) > 2 else "light"
+TAG = f"v2-{SCHEME}-{W}"
+c = Checks()
+fx = json.loads(FIXTURE.read_text())
+CID = "monetize-brands"
+
+
+def nav(page, view):
+    page.evaluate(f"location.hash = '#{view}'")
+    page.wait_for_timeout(250)
+
+
+def wait_idle(page, timeout=40000):
+    page.wait_for_function("() => __seoam.Runner.state !== 'running'", timeout=timeout)
+    page.wait_for_timeout(300)
+
+
+def run_queue(page):
+    nav(page, "run")
+    page.locator("#startBtn").click()
+    wait_idle(page)
+
+
+def get_client(page):
+    return page.evaluate(f"() => __seoam.store.getClient('{CID}')")
+
+
+def kw(page, text):
+    return next((k for k in get_client(page)["keywords"] if k["keyword"] == text), None)
+
+
+def capture_html(page, url, html, append=False):
+    page.locator("#captureBtn").click()
+    page.fill("#capUrl", url)
+    page.fill("#capHtml", html)
+    page.locator("#capExtractBtn").click()
+    page.wait_for_timeout(200)
+    if append:
+        page.locator("#capAppend").check()
+    page.locator(".dialog button:has-text('Save snapshot')").click()
+    page.wait_for_timeout(300)
+
+
+def dlg_btn(page, label):
+    page.locator(f".dialog .actions button:has-text('{label}')").last.click()
+    page.wait_for_timeout(250)
+
+
+with browser_page(width=W, scheme=SCHEME, hash_="#mock") as (page, errors):
+    page.wait_for_timeout(400)
+    # ---- import the client ----
+    page.locator("button:has-text('Import client JSON')").first.click()
+    page.fill("#importText", json.dumps(fx))
+    page.locator(".dialog button:has-text('Preview')").click()
+    page.locator(".dialog button:has-text('Save client')").click()
+    page.wait_for_timeout(400)
+    c.ok(get_client(page) is not None, "client imported")
+
+    # ---- A1/A2: capture a page from HTML ----
+    nav(page, "pages")
+    c.ok("This tool cannot open websites. Capture a page by pasting its HTML or text, or uploading the saved .html file. In a Claude chat you can also ask Claude to fetch a client's pages and load them here." in page.inner_text("#captureNote"), "site pages: the cannot-open-websites note")
+    c.ok(page.locator("#pagesTable tbody tr").count() == len(fx["existingPages"]), "site pages: every existing page listed before any snapshot")
+    c.ok("no snapshot" in page.inner_text("#pagesTable"), "site pages: 'no snapshot' shown")
+    shot(page, f"{TAG}-01-pages-empty")
+    page.locator("#captureBtn").click()
+    page.fill("#capUrl", "https://monetizebrands.com/service-meta-ads")
+    page.fill("#capHtml", REALISTIC_HTML)
+    page.locator("#capExtractBtn").click()
+    page.wait_for_timeout(200)
+    c.ok(page.input_value("#exTitle") == "Meta Ads Agency in Los Angeles | Monetize Brands" and page.locator("#exNoindex").is_checked(), "capture: extraction shown for correction (title, noindex)")
+    c.ok("Sidebar promo" not in page.input_value("#exText") and "## How Meta ads work" in page.input_value("#exHeadings"), "capture: body text and outline extracted")
+    shot(page, f"{TAG}-02-capture-extract", full=False)
+    page.fill("#exH1", "Facebook and Instagram are a creative auction.")
+    page.locator("#capAppend").check()
+    page.locator(".dialog button:has-text('Save snapshot')").click()
+    page.wait_for_timeout(400)
+    snap = page.evaluate(f"() => __seoam.store.getPage('{CID}--service-meta-ads')")
+    c.ok(snap and snap["source"] == "paste-html" and snap["capturedAt"] and snap["clientId"] == CID, "capture: snapshot saved as pages/monetize-brands--service-meta-ads")
+    c.ok(set(snap) >= {"clientId", "url", "title", "metaDescription", "h1", "headings", "text", "wordCount", "schemaTypes", "internalLinks", "images", "capturedAt", "source", "note"}, "capture: doc has every spec field")
+    c.ok("--- Page: https://monetizebrands.com/service-meta-ads" in get_client(page)["siteText"], "capture: page facts appended to the profile's site text")
+    row = page.locator('#pagesTable tr[data-url="https://monetizebrands.com/service-meta-ads"]')
+    c.ok(int(row.locator("td").nth(6).inner_text()) >= 2, f"site pages: high findings counted ({row.locator('td').nth(6).inner_text()})")
+    row.locator("button:has-text('View')").click()
+    page.wait_for_timeout(200)
+    al = page.inner_text("#auditList")
+    c.ok("Robots meta says noindex" in al and "Thin content" in al and "Fix:" in al, "audit: findings with fixes in the snapshot view")
+    shot(page, f"{TAG}-03-snapshot-view", full=False)
+    dlg_btn(page, "Close")
+
+    # ---- hostile HTML through the UI ----
+    capture_html(page, "/hostile-page", HOSTILE_HTML)
+    page.locator('#pagesTable tr[data-url="https://monetizebrands.com/hostile-page"] button:has-text("View")').click()
+    page.wait_for_timeout(500)
+    hostile = page.evaluate("""() => ({ pwned: Object.keys(window).filter(k => k.startsWith('__pwned')), handlers: document.querySelectorAll('[onerror],[onload],[onclick],iframe,main script,.dialog script,.dialog img,.dialog svg').length,
+        js: Array.from(document.querySelectorAll('a[href]')).filter(a => /^javascript:/i.test(a.getAttribute('href'))).length, text: document.querySelector('#snapView pre').textContent })""")
+    c.ok(hostile["pwned"] == [] and hostile["handlers"] == 0 and hostile["js"] == 0, f"hostile: nothing executed, no handler/iframe/script/img reached the live DOM {hostile['pwned']} {hostile['handlers']}")
+    c.ok("<img src=x onerror=alert(1)>" in hostile["text"], "hostile: literal markup shown as text")
+    dlg_btn(page, "Close")
+
+    # ---- bulk upload ----
+    other = '<html><head><title>About Monetize Brands</title><link rel="canonical" href="https://monetizebrands.com/about"></head><body><main><h1>A small senior team that does the work.</h1><p>' + "Eight people in Glendale run ads, search and content. " * 40 + '</p><h2>Who we are</h2><p>Founder Stepan takes every first call.</p></main></body></html>'
+    contact = '<html><head><title>Contact</title></head><body><main><h1>Contact</h1><p>Book a free 30-minute strategy call.</p><a href="https://monetizebrands.com/service-meta-ads">Meta ads</a></main></body></html>'
+    page.set_input_files("#bulkFile", [{"name": "about.html", "mimeType": "text/html", "buffer": other.encode()}, {"name": "contact.html", "mimeType": "text/html", "buffer": contact.encode()}])
+    page.wait_for_timeout(500)
+    c.ok(page.input_value("#bulkUrl0") == "https://monetizebrands.com/about" and page.input_value("#bulkUrl1") == "", "bulk: URL guessed from canonical; blank when unknown")
+    page.fill("#bulkUrl1", "/contact")
+    dlg_btn(page, "Save all")
+    c.ok(page.evaluate(f"() => __seoam.store.listPages('{CID}').length") == 4, "bulk: two uploaded pages saved")
+    shot(page, f"{TAG}-04-pages")
+
+    # ---- A5: overlap decisions -> improve jobs ----
+    nav(page, "keywords")
+    page.fill("#kwManual", "meta ads agency los angeles\nseo agency glendale\nfacebook ads for contractors")
+    page.locator("button:has-text('Add keywords')").click()
+    page.wait_for_timeout(300)
+    k1 = kw(page, "meta ads agency los angeles")
+    page.locator(f'tr[data-kw="meta ads agency los angeles"] button:has-text("set overlap")').click()
+    page.select_option("#overlapSel", "https://monetizebrands.com/service-meta-ads")
+    dlg_btn(page, "Save")
+    c.ok(kw(page, "meta ads agency los angeles")["cannibalizes"] == "https://monetizebrands.com/service-meta-ads" and kw(page, "meta ads agency los angeles")["overlapSetBy"] == "manual", "overlap set by hand")
+    page.locator('tr[data-kw="meta ads agency los angeles"] select.decision').select_option("improve")
+    page.wait_for_timeout(300)
+    jobs = page.evaluate("() => __seoam.Runner.jobs.map(j => [j.mode, j.keyword, j.pageId])")
+    c.ok(jobs == [["improve", "meta ads agency los angeles", f"{CID}--service-meta-ads"]], f"decision 'improve' queues an improve job directly when a snapshot exists {jobs}")
+    c.ok(kw(page, "meta ads agency los angeles")["decision"] == "improve", "decision stored on the keyword")
+    # overlap URL without a snapshot -> capture first, queued after saving
+    page.locator('tr[data-kw="seo agency glendale"] button:has-text("set overlap")').click()
+    page.select_option("#overlapSel", "https://monetizebrands.com/service-seo")
+    dlg_btn(page, "Save")
+    page.locator('tr[data-kw="seo agency glendale"] select.decision').select_option("improve")
+    page.wait_for_timeout(300)
+    c.ok(page.input_value("#capUrl") == "https://monetizebrands.com/service-seo" and "There is no snapshot" in page.inner_text(".dialog"), "no snapshot: capture dialog opens first with the URL")
+    page.locator("#capTab_text").click()
+    page.fill("#capText", "## Local SEO for service businesses\n\n" + "Monetize Brands runs local SEO and Google Business Profile work for service businesses in Glendale. " * 30)
+    page.fill("#capTextTitle", "SEO | Monetize Brands")
+    page.fill("#capTextH1", "Search is where buyers decide.")
+    page.locator("#capExtractBtn").click()
+    page.wait_for_timeout(200)
+    page.locator(".dialog button:has-text('Save snapshot')").click()
+    page.wait_for_timeout(400)
+    jobs = page.evaluate("() => __seoam.Runner.jobs.map(j => [j.mode, j.keyword, j.pageId])")
+    c.ok(len(jobs) == 2 and jobs[1] == ["improve", "seo agency glendale", f"{CID}--service-seo"], f"improve job queued after the capture is saved {jobs}")
+    c.ok(page.evaluate(f"() => __seoam.store.getPage('{CID}--service-seo').source") == "paste-text", "paste-text snapshot saved")
+    # create new page anyway (needs a reason)
+    page.locator('tr[data-kw="facebook ads for contractors"] button:has-text("set overlap")').click()
+    page.select_option("#overlapSel", "https://monetizebrands.com/service-meta-ads")
+    dlg_btn(page, "Save")
+    page.locator('tr[data-kw="facebook ads for contractors"] select.decision').select_option("new")
+    page.wait_for_timeout(200)
+    dlg_btn(page, "Save decision")
+    c.ok(page.locator(".dialog").count() == 1, "new-page decision requires a reason")
+    page.fill("#decisionReason", "Contractor audience needs its own page")
+    dlg_btn(page, "Save decision")
+    c.ok(kw(page, "facebook ads for contractors")["decisionReason"] == "Contractor audience needs its own page", "new-page reason stored")
+    shot(page, f"{TAG}-05-keywords-decisions")
+
+    # ---- run the improve jobs (first one: model proposes a new slug -> kept, recommended) ----
+    page.evaluate("window.__MOCK_IMPROVE_SLUG__ = '/services/meta-ads-agency-los-angeles'")
+    nav(page, "run")
+    page.locator("#startBtn").click()
+    page.wait_for_timeout(500)
+    steps = page.inner_text("#pipeline .steps")
+    c.ok("Review existing page" in steps and "Rewrite" in steps, f"run: improve pipeline steps shown {steps!r}")
+    wait_idle(page)
+    page.evaluate("window.__MOCK_IMPROVE_SLUG__ = ''")
+    shot(page, f"{TAG}-06-run-improve")
+    assets = page.evaluate(f"() => __seoam.store.listAssets('{CID}')")
+    imp = next(a for a in assets if a["keyword"] == "meta ads agency los angeles")
+    c.ok(imp["kind"] == "improve" and imp["sourcePageId"] == f"{CID}--service-meta-ads" and imp["sourceSnapshotAt"] == snap["capturedAt"], "improve asset: kind, sourcePageId, sourceSnapshotAt")
+    c.ok(imp["before"] < 6 and imp["after"] >= 9 and imp["history"][0]["kind"] == "original", f"improve asset: Before = existing page review {imp['before']}, After {imp['after']}")
+    c.ok(imp["final"]["slug"] == "/service-meta-ads" and imp["slugRecommendation"]["to"] == "/services/meta-ads-agency-los-angeles" and "301" in imp["slugRecommendation"]["note"], "improve: slug kept; change listed as a 301 recommendation, not applied")
+    areas = [x["area"] for x in imp["changes"]]
+    c.ok({"title", "h1", "body", "links"} <= set(areas) and "headings" in areas, f"improve: changes from the reviser plus page-computed fallback {areas}")
+    c.ok(imp["original"]["url"] == "https://monetizebrands.com/service-meta-ads" and imp["original"]["text"], "improve: original page stored on the asset")
+    seo = next(a for a in assets if a["keyword"] == "seo agency glendale")
+    c.ok(seo["kind"] == "improve" and kw(page, "seo agency glendale")["status"] == "done", "second improve job done; keyword marked done")
+
+    # ---- Changes tab ----
+    nav(page, "library/" + imp["id"])
+    page.locator("#tab_changes").click()
+    page.wait_for_timeout(300)
+    c.ok(page.locator("#changesTable tbody tr").count() == 4 and "Facebook and Instagram are a creative auction." in page.inner_text("#changesTable"), "Changes tab: before/after for title, meta, H1, outline")
+    c.ok(page.locator("#bodyDiff del").count() > 0 and page.locator("#bodyDiff ins").count() > 0, "Changes tab: word-level body diff")
+    c.ok("301" in page.inner_text("#slugRec") and page.locator("#whyList li").count() >= 4, "Changes tab: slug recommendation and why-list")
+    shot(page, f"{TAG}-07-changes")
+    page.locator("#tab_scorecard").click()
+    c.ok("Existing page (before)" in page.inner_text("#scoreTable"), "scorecard labels the existing-page review")
+
+    # ---- C: keyword data import (Keyword Planner UTF-16 file, then Ahrefs paste) ----
+    nav(page, "keywords")
+    page.locator("#kwImportBtn").click()
+    page.set_input_files("#kwCsvFile", {"name": "Keyword Stats 2026-12-01.csv", "mimeType": "text/csv", "buffer": b"\xff\xfe" + KP_TSV.encode("utf-16-le")})
+    page.wait_for_timeout(400)
+    c.ok(page.input_value("#kwSource") == "Google Ads Keyword Planner" and page.input_value("#map_volume") == "2" and page.input_value("#map_cpc") == "8", "import: KP UTF-16 file read, columns auto-mapped")
+    shot(page, f"{TAG}-08-kw-import", full=False)
+    dlg_btn(page, "Import")
+    m = kw(page, "meta ads agency los angeles")["metrics"]
+    c.ok(m["volume"] == 140 and m["difficulty"] == 45 and m["cpc"] == 15.33 and m["source"] == "Google Ads Keyword Planner", f"import: metrics merged onto existing keyword {m}")
+    c.ok(kw(page, "new keyword from planner")["source"] == "import", "import: new keyword added with source import")
+    page.locator("#kwImportBtn").click()
+    page.fill("#kwCsv", AHREFS_CSV)
+    dlg_btn(page, "Read data")
+    page.select_option("#kwSource", "Ahrefs")
+    dlg_btn(page, "Import")
+    fb = kw(page, 'facebook ads "expert" glendale')
+    c.ok(fb and fb["metrics"]["position"] == 15 and fb["cannibalizes"] == "https://monetizebrands.com/service-meta-ads" and fb["overlapSetBy"] == "import", "import: Ahrefs ranking 5-20 sets the overlap to the ranking URL")
+    c.ok("Volume and difficulty appear here only after you import them. Nothing in this table is estimated by AI." in page.inner_text("#kwDisclaimer"), "keywords: v2 disclaimer")
+    page.locator("#kwTable th button:has-text('Volume')").click()
+    page.wait_for_timeout(200)
+    first = page.locator("#kwTable tbody tr").first.get_attribute("data-kw")
+    c.ok(first == "new keyword from planner", f"keywords: sortable by volume (desc first) -> {first}")
+    opp = page.locator('tr[data-kw="facebook ads \\"expert\\" glendale"] .opp .chip')
+    c.ok(opp.inner_text() == "Improve the ranking page" and "Low or missing volume" in opp.get_attribute("title"), "keywords: opportunity hint with tooltip")
+    # SERP notes
+    page.locator('tr[data-kw="seo agency glendale"] button:has-text("check")').click()
+    c.ok(page.get_attribute("#serpOpen", "href") == "https://www.google.com/search?q=seo%20agency%20glendale", "SERP: plain Open Google link")
+    page.fill("#serpTop3", "Agency A\nAgency B\nYelp list")
+    page.select_option("#serpTargeting", "mixed")
+    page.locator("#serpLocal").check(); page.locator("#serpAio").check()
+    page.select_option("#serpVerdict", "later")
+    dlg_btn(page, "Save")
+    s = kw(page, "seo agency glendale")["serp"]
+    c.ok(s["verdict"] == "later" and s["top3"] == ["Agency A", "Agency B", "Yelp list"] and s["localPack"] and s["aiOverview"] and not s["forums"], f"SERP: notes stored on the keyword {s}")
+    c.ok("later" in page.locator('tr[data-kw="seo agency glendale"]').inner_text(), "SERP: verdict shown in the table")
+    shot(page, f"{TAG}-09-keywords-data")
+
+    # ---- B: settings: extra criterion, custom asset type, client overrides ----
+    nav(page, "settings/criteria")
+    page.fill("#crit1Name", "Brand voice")
+    page.fill("#crit1Desc", "Sounds like the founder: short and direct")
+    page.locator("#critSave").click()
+    page.wait_for_timeout(300)
+    c.ok(page.evaluate("() => __seoam.store.getSettings().extraCriteria") == [{"name": "Brand voice", "description": "Sounds like the founder: short and direct"}], "settings: extra criterion saved")
+    nav(page, "settings/types")
+    c.ok(page.locator("#typeList li").count() == 4, "settings: four built-in asset types listed")
+    page.locator("#newTypeBtn").click()
+    page.fill("#newTypeName", "Case study")
+    dlg_btn(page, "Create")
+    page.fill("#tyInstr", "Tell the story of one {brand} client result for \"{keyword}\": the problem, what the team did, the numbers with their period. Only profile facts.")
+    page.fill("#tyWmin", "300"); page.fill("#tyWmax", "900")
+    page.locator("#tySave").click()
+    page.wait_for_timeout(300)
+    ct = page.evaluate("() => __seoam.store.getSettings().assetTypes.find(t => t.id === 'case-study')")
+    c.ok(ct and ct["lintProfile"] == "none" and ct["wordRange"] == [300, 900] and "{brand}" in ct["instructions"], f"settings: custom type stored {ct and ct['id']}")
+    shot(page, f"{TAG}-10-settings-types")
+    # edit + reset a built-in
+    page.locator("#typeList button:has-text('Landing page')").click()
+    page.fill("#tyDesc", "Edited landing description")
+    page.locator("#tySave").click(); page.wait_for_timeout(200)
+    c.ok(page.evaluate("() => __seoam.Types.get('landing').edited && __seoam.Types.get('landing').description") == "Edited landing description", "settings: built-in edited")
+    page.locator("#tyReset").click(); dlg_btn(page, "Reset")
+    c.ok(page.evaluate("() => __seoam.Types.get('landing').edited") is False, "settings: reset built-in to default")
+    nav(page, "settings/client")
+    page.fill("#ov_writerInstructions", "Mention the Glendale office once.")
+    page.fill("#ov_ctaText", "Book a free strategy call")
+    page.fill("#ov_targetScore", "9.0")
+    page.locator("#ov_ctaText").click()
+    page.wait_for_timeout(1200)
+    ov = get_client(page)["overrides"]
+    c.ok(ov["writerInstructions"] == "Mention the Glendale office once." and ov["ctaText"] == "Book a free strategy call" and ov["targetScore"] == 9, f"settings: client overrides stored {ov}")
+    nav(page, "settings/prompts")
+    c.ok(page.locator("#fixedList li").count() == 3 and "Fixed guardrails" in page.inner_text("#fixedRules"), "settings: fixed guardrails shown read-only")
+    shot(page, f"{TAG}-11-settings-prompts")
+
+    # custom type job with per-job instructions
+    nav(page, "keywords")
+    page.fill("#kwManual", "olymp fight club case study")
+    page.locator("button:has-text('Add keywords')").click(); page.wait_for_timeout(200)
+    page.locator('tr[data-kw="olymp fight club case study"] select[aria-label^="Asset type"]').select_option("case-study")
+    page.wait_for_timeout(1000)
+    page.locator('tr[data-kw="olymp fight club case study"] input[type=checkbox]').check()
+    page.fill("#jobInstr", "Use the OLYMP numbers only.")
+    page.locator("#jobInstr").blur()
+    page.locator("#queueBtn").click(); page.wait_for_timeout(200)
+    if page.locator(".dialog button:has-text('Queue anyway')").count():
+        dlg_btn(page, "Queue anyway")
+    nav(page, "run")
+    page.locator("#jobList li").last.locator("button:has-text('View prompt')").click()
+    page.wait_for_timeout(200)
+    pt = page.input_value("#promptText")
+    c.ok("Asset type: case-study" in pt and "Mention the Glendale office once." in pt and "Use the OLYMP numbers only." in pt and "Book a free strategy call" in pt, "exact prompt: custom type, client override, job instructions, CTA")
+    page.locator(".dialog .tabs button:has-text('Reviewer')").click()
+    c.ok("Brand voice" in page.input_value("#promptText"), "exact prompt: reviewer includes the extra criterion")
+    shot(page, f"{TAG}-12-exact-prompt", full=False)
+    dlg_btn(page, "Close")
+    page.locator("#startBtn").click()
+    wait_idle(page)
+    cs = next(a for a in page.evaluate(f"() => __seoam.store.listAssets('{CID}')") if a["assetType"] == "case-study")
+    c.ok(cs["status"] in ("passed", "needs facts", "below target") and cs["instructions"] == "Use the OLYMP numbers only.", f"custom type job ran; instructions stored on the asset ({cs['status']})")
+    c.ok("extra1" in cs["history"][-1]["scores"] and cs["history"][-1]["criteria"] == [{"key": "extra1", "name": "Brand voice"}], "extra criterion scored and stored with its name")
+    c.ok(not any(i["rule"].startswith("kw-") for i in cs["lint"]), "custom type (checks: none) skipped keyword placement lint")
+    nav(page, "library/" + cs["id"])
+    page.locator("#tab_scorecard").click()
+    c.ok("Brand voice" in page.inner_text("#scoreTable"), "scorecard shows the extra criterion column")
+
+    # ---- revise with instructions ----
+    page.locator("#reviseInstrBtn").click()
+    page.fill("#reviseInstr", "Shorten the intro to two sentences.")
+    dlg_btn(page, "Queue revision")
+    page.locator("#startBtn").click(); wait_idle(page)
+    cs2 = page.evaluate(f"() => __seoam.store.getAsset('{cs['id']}')")
+    c.ok(len(cs2["history"]) == len(cs["history"]) + 1 and cs2["revisions"][0]["instructions"] == "Shorten the intro to two sentences.", "revise with instructions: one revise + one review, history continues")
+
+    # ---- E: workflow + publish (URL) ----
+    nav(page, "library/" + imp["id"])
+    page.locator("#tab_markdown").click()
+    md = page.locator("#mdEdit").input_value()
+    import re as _re
+    page.locator("#mdEdit").fill(_re.sub(r"\[ADD:[^\]]*\]", "(818) 555-0100", md))
+    page.locator("#saveMd").click(); page.wait_for_timeout(300)
+    page.locator(f"#fcd_{imp['id']}").check(); page.wait_for_timeout(250)
+    page.locator(f"#apd_{imp['id']}").check(); page.wait_for_timeout(250)
+    page.fill("#wf_assignee", "Rozi")
+    page.fill("#wf_dueDate", "2026-12-01")
+    page.locator("#wf_assignee").click(); page.wait_for_timeout(1000)
+    a = page.evaluate(f"() => __seoam.store.getAsset('{imp['id']}')")
+    c.ok(a["approved"] and a["assignee"] == "Rozi" and a["dueDate"] == "2026-12-01", "workflow: approved, assignee, due date stored")
+    page.locator(f"#pbd_{imp['id']}").check(); page.wait_for_timeout(300)
+    a = page.evaluate(f"() => __seoam.store.getAsset('{imp['id']}')")
+    c.ok(a["published"] and a["publishedUrl"] == "https://monetizebrands.com/service-meta-ads" and a["publishedAt"], "publish: URL required, filled from website + slug, publishedAt set")
+    page.fill("#wf_publishedUrl", "https://monetizebrands.com/services/meta-ads-agency-los-angeles")
+    page.locator("#wf_assignee").click(); page.wait_for_timeout(1000)
+    c.ok(page.evaluate(f"() => __seoam.store.getAsset('{imp['id']}').publishedUrl") == "https://monetizebrands.com/services/meta-ads-agency-los-angeles", "publish: URL editable")
+    page.locator("#tab_export").click()
+    cl = page.inner_text("#pubChecklist")
+    c.ok("PUBLISHING CHECKLIST" in cl and "Title tag" in cl and "Redirects needed" in cl and "301" in cl and "Images to make" in cl, "export tab: publishing checklist")
+    c.ok(page.locator("button:has-text('Copy for WordPress')").count() == 1 and page.locator("button:has-text('Copy for GoHighLevel/Webflow')").count() == 1, "export tab: copy for WordPress / GoHighLevel-Webflow")
+    shot(page, f"{TAG}-13-export-tab")
+    nav(page, "library")
+    counts = page.inner_text("#libCounts")
+    c.ok("1 published" in counts.replace("\n", " "), f"library: stage counts {counts!r}")
+    page.locator("label:has-text('Stage') select").select_option("published"); page.wait_for_timeout(200)
+    c.ok(page.locator("#libTable tbody tr").count() == 1, "library: filter by stage")
+    page.locator("label:has-text('Stage') select").select_option("all"); page.wait_for_timeout(200)
+    page.locator("label:has-text('Assignee') select").select_option("Rozi"); page.wait_for_timeout(200)
+    c.ok(page.locator("#libTable tbody tr").count() == 1 and "2026-12-01" in page.inner_text("#libTable"), "library: filter by assignee; due date shown")
+    page.locator("label:has-text('Assignee') select").select_option(""); page.wait_for_timeout(200)
+    page.evaluate(f"() => {{ const x = JSON.parse(JSON.stringify(__seoam.store.getAsset('{cs['id']}'))); x.dueDate = '2026-11-01'; __seoam.store.saveAsset(x); }}")
+    page.wait_for_timeout(200)
+    page.locator("label:has-text('Due') select").select_option("overdue"); page.wait_for_timeout(200)
+    c.ok(page.locator("#libTable tbody tr").count() == 1 and "(overdue)" in page.inner_text("#libTable"), "library: unpublished asset past its due date flagged overdue; due filter")
+    page.locator("label:has-text('Due') select").select_option("all"); page.wait_for_timeout(200)
+    shot(page, f"{TAG}-14-library")
+
+    # ---- D: results ----
+    page.evaluate(f"""() => {{ const a = __seoam.store.getAsset('{seo['id']}'); const x = JSON.parse(JSON.stringify(a)); x.published = true; x.factChecked = true; x.publishedUrl = 'https://monetizebrands.com/old-page'; x.publishedAt = '2026-07-01T00:00:00.000Z'; __seoam.store.saveAsset(x); }}""")
+    nav(page, "results")
+    c.ok("Live tracking needs a data connection (Search Console, Ahrefs or Semrush through a Claude connector). Until one is connected, this view shows what you import." in page.inner_text("#resultsBanner"), "results: banner")
+    c.ok("Export > Download CSV" in page.inner_text("#resultsEmpty"), "results: empty state explains the export")
+    shot(page, f"{TAG}-15-results-empty")
+    page.locator("#gscImportBtn").click()
+    page.set_input_files("#gscFile", {"name": "export.zip", "mimeType": "application/zip", "buffer": b"PK\x03\x04rest"})
+    page.wait_for_timeout(300)
+    c.ok("not supported" in page.inner_text("#gscError"), "results: zip upload refused with an explanation")
+    page.set_input_files("#gscFile", {"name": "Pages.csv", "mimeType": "text/csv", "buffer": GSC_PAGES_OLD.encode()})
+    page.wait_for_timeout(300)
+    c.ok(page.input_value("#gscKind") == "pages", "results: Pages.csv detected")
+    page.fill("#gscDate", "2026-09-01")
+    dlg_btn(page, "Save snapshot")
+    c.ok(page.locator(".dialog").count() == 1, "results: date range must be confirmed")
+    page.fill("#gscRange", "Jun 1 - Aug 31 2026")
+    dlg_btn(page, "Save snapshot")
+    page.locator("#gscImportBtn").click()
+    page.fill("#gscCsv", GSC_PAGES)
+    dlg_btn(page, "Read data")
+    page.fill("#gscDate", "2026-12-01"); page.fill("#gscRange", "Sep 1 - Nov 30 2026")
+    dlg_btn(page, "Save snapshot")
+    mets = page.evaluate(f"() => __seoam.store.listMetrics('{CID}').map(m => [m.id, m.rows.length])")
+    c.ok(mets == [[f"{CID}--2026-09-01--pages", 2], [f"{CID}--2026-12-01--pages", 4]], f"results: dated snapshots metrics/clientId--date--kind, other sites dropped {mets}")
+    t = page.inner_text("#resultsTable")
+    c.ok("Rewrite title and meta" in t and "Improve this page" in t and "Merge or remove" in t, "results: data-triggered actions shown")
+    shot(page, f"{TAG}-16-results")
+    r_imp = page.locator('#resultsTable tr[data-url="https://monetizebrands.com/services/meta-ads-agency-los-angeles"]')
+    c.ok(r_imp.locator("td").nth(2).inner_text() == "2" and r_imp.locator("svg.spark").count() == 1, "results: published asset joined by URL with sparkline")
+    r_imp.locator("button:has-text('Rewrite title and meta')").click()
+    page.wait_for_timeout(200)
+    j = page.evaluate("() => __seoam.Runner.jobs.filter(j => j.mode === 'instruct').pop()")
+    c.ok(j["limitFields"] == ["titleTag", "metaDescription"] and "CTR" in j["instructions"], "results: rewrite title/meta queues a limited revise job")
+    before_md = page.evaluate(f"() => __seoam.store.getAsset('{imp['id']}').final.markdown")
+    run_queue(page)
+    after = page.evaluate(f"() => __seoam.store.getAsset('{imp['id']}')")
+    c.ok(after["final"]["markdown"] == before_md and len(after["revisions"]) == 1, "results: limited revise left the body unchanged")
+    # queries with a page column -> cannibalisation
+    nav(page, "results/queries")
+    page.locator("#gscImportBtn").click()
+    page.fill("#gscCsv", QUERY_PAGE_CSV)
+    dlg_btn(page, "Read data")
+    c.ok(page.input_value("#gscKind") == "queries", "results: query export detected")
+    page.fill("#gscRange", "Sep - Nov 2026")
+    dlg_btn(page, "Save snapshot")
+    c.ok(page.locator("#queriesTable tbody tr").count() >= 4 and "possible cannibalisation" in page.inner_text("#cannibList"), "results: queries join and cannibalisation with both URLs")
+    shot(page, f"{TAG}-17-results-queries")
+    # AI answer checks
+    nav(page, "results/ai")
+    c.ok("manual spot checks" in page.inner_text("main") and "Who should I hire for" in page.input_value("#aiPrompts"), "AI checks: plain statement; prompts seeded from keywords")
+    page.select_option("#aiEngine", "ChatGPT"); page.select_option("#aiMentioned", "yes")
+    page.fill("#aiInstead", "Agency A")
+    page.locator("#aiAdd").click(); page.wait_for_timeout(200)
+    page.select_option("#aiEngine", "ChatGPT"); page.select_option("#aiMentioned", "no")
+    page.locator("#aiAdd").click(); page.wait_for_timeout(200)
+    c.ok("50% mentioned (1/2)" in page.inner_text("#aiSummary"), "AI checks: mention rate per engine")
+    aud = page.evaluate(f"() => __seoam.store.getAudit('{CID}')")
+    c.ok(len(aud["aiLog"]) == 2 and aud["aiLog"][0]["recommendedInstead"] == "Agency A" and aud["aiLog"][0]["mentioned"] is True, "AI checks: log stored on audits/{clientId}")
+    shot(page, f"{TAG}-18-ai-checks")
+
+    # ---- E: links, technical checklist, batch export ----
+    nav(page, "library/links")
+    c.ok(page.locator("#linksTab").count() == 1 and page.locator("#linkSuggest tbody tr").count() >= 1, "links tab: suggestions per asset")
+    shot(page, f"{TAG}-19-links")
+    nav(page, "pages/technical")
+    c.ok("from snapshots" in page.inner_text("#techList"), "technical: items pre-filled from snapshots")
+    sel = page.locator("#techList select").first
+    key = sel.get_attribute("data-key")
+    sel.select_option("pass"); page.wait_for_timeout(300)
+    c.ok(page.evaluate(f"() => __seoam.store.getAudit('{CID}').checklist['{key}'].status") == "pass", "technical: status stored on audits/{clientId}")
+    shot(page, f"{TAG}-20-technical")
+    nav(page, "library")
+    page.locator('#libTable thead input[type=checkbox]').check(); page.wait_for_timeout(200)
+    page.locator("#exportSelBtn").click()
+    c.ok(page.locator("#exportDlg .seo-field").count() == 3, "batch export: JSON, Markdown, CSV manifest")
+    page.locator("#exportDlg .seo-field").nth(2).locator("button:has-text('Copy')").click()
+    page.wait_for_timeout(300)
+    csv = page.locator(".dialog textarea").last.input_value() if page.locator(".dialog textarea").count() else page.evaluate("navigator.clipboard.readText()")
+    c.ok(csv.startswith("keyword,type,url slug,url,title,meta,before,after,status,stage"), "batch export: CSV manifest header")
+    page.keyboard.press("Escape"); page.keyboard.press("Escape")
+
+    # ---- mobile menu ----
+    if W < 640:
+        c.ok(page.locator("#menuBtn").is_visible() and not page.locator(".nav a[data-view=results]").is_visible(), "390: nav collapsed behind the Menu button")
+        page.locator("#menuBtn").click()
+        c.ok(page.locator(".nav a[data-view=results]").is_visible(), "390: menu opens")
+        shot(page, f"{TAG}-21-menu", full=False)
+        page.locator(".nav a[data-view=pages]").click(); page.wait_for_timeout(200)
+        c.ok(not page.locator(".nav a[data-view=results]").is_visible(), "390: menu closes after navigating")
+    for v in ("clients", "pages", "keywords", "run", "library", "results", "playbook", "settings"):
+        nav(page, v); shot(page, f"{TAG}-view-{v}")
+    page.reload(); page.wait_for_timeout(700)
+    c.ok(page.evaluate(f"() => __seoam.store.listPages('{CID}').length") == 5 and page.evaluate(f"() => __seoam.store.listMetrics('{CID}').length") == 3, "pages and metrics persist after reload")
+    c.ok(not errors, f"zero console errors / native dialogs / network {errors}")
+
+c.ok(not OVERFLOWS, f"no page-level horizontal overflow {OVERFLOWS}")
+sys.exit(0 if c.summary() else 1)

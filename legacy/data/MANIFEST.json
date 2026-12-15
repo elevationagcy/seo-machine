@@ -1,0 +1,46 @@
+{
+  "collections": {
+    "clients": {
+      "count": 1,
+      "sha256": "f191b6849c8507650aff7b3eb5f102b8e7bcfdd340864d2c02b47ad3241db14d",
+      "bytes": 36399,
+      "largest_document_bytes": 31504
+    },
+    "assets": {
+      "count": 12,
+      "sha256": "119dcdac7f5ed594157ec978fd56b2bc4945fd48723f232cc3e8404e31fe2f50",
+      "bytes": 920182,
+      "largest_document_bytes": 78358
+    },
+    "pages": {
+      "count": 4,
+      "sha256": "03f1cb650ed044454f6abf7c0efdc6318518c9f638655f93fe823e4d81c5f19a",
+      "bytes": 19929,
+      "largest_document_bytes": 4612
+    },
+    "metrics": {
+      "count": 0,
+      "sha256": "d86c706cbe50f89c6b39938be94442439c891a41fba0d92fb1f02b7dc8fe174d",
+      "bytes": 148,
+      "largest_document_bytes": 0
+    },
+    "audits": {
+      "count": 0,
+      "sha256": "ffb7666d9a4c4026afdf68bad5d86004b58dfd9167eb1e03092832b167308209",
+      "bytes": 147,
+      "largest_document_bytes": 0
+    },
+    "settings": {
+      "count": 0,
+      "sha256": "786dd6a266c79d9603f49c8e5b07dd7e7ae343988c846516e8278b343320f1c8",
+      "bytes": 149,
+      "largest_document_bytes": 0
+    }
+  },
+  "total_documents": 17,
+  "errors": [],
+  "warnings": [
+    "clients/monetize-brands: keyword 'social media management for local service businesses' is marked queued, but the v2 queue lived only in the browser; treat as new on import",
+    "clients/monetize-brands: keyword 'how much does a marketing agency cost for a local service business' is marked queued, but the v2 queue lived only in the browser; treat as new on import"
+  ]
+}

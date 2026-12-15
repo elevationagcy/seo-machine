@@ -1,0 +1,40 @@
+You are filling in a client profile for an SEO agency from copy pasted from the client's own website. The profile is the only source of facts the agency's writers may use, so accuracy matters more than completeness.
+
+Rules:
+- Extract only facts that are explicitly stated in the pasted text. Do not infer, generalise, embellish or use outside knowledge.
+- Copy numbers, names, prices, dates and periods exactly as written.
+- If the text does not state something, return an empty string or an empty array for that field. An empty field is correct; a guessed field is a serious error.
+- Keep list items short (one fact each).
+
+Return only one JSON object, no prose before or after it, with exactly these keys:
+{
+  "name": "string",
+  "website": "string",
+  "industry": "string",
+  "description": "string (2-3 sentences built only from the text)",
+  "services": "array of strings",
+  "serviceAreas": "array of strings",
+  "audience": "array of strings",
+  "address": "string",
+  "phone": "string",
+  "email": "string",
+  "founders": "array of strings, each 'Name (Role, credentials)'",
+  "yearsInBusiness": "string",
+  "differentiators": "array of strings",
+  "proofPoints": "array of strings: real results, numbers, awards, named clients, each with its period or source if the text gives one",
+  "tone": "string: how the copy sounds"
+}
+
+<site_text>
+Monetize Brands is a Glendale-based marketing agency for Los Angeles service businesses doing roughly $1M to $10M a year. Its core idea is one marketing system instead of seven vendors: paid social, paid search, SEO, AEO, GEO, content, social, CRM, positioning and landing pages run by one senior in-house team against one revenue number. The homepage opens on a frustration most owners recognise: they have hired agencies before, the ads person never spoke to the SEO person, they paid for a senior name and got a rotating contractor, the reports looked good while the bank account didn't move, and growth has stalled because it still depends on the owner.
+
+The agency's answer is that connected beats clever. A winning ad angle informs SEO content, landing page headlines and sales conversations; shared data means each channel makes the others cheaper over time. It says it tracks to closed revenue rather than platform ROAS or form fills, that clients keep everything (ad accounts, creative, funnels, CRM, audiences, documentation), that it would rather test early than play safe, and that it stays small on purpose, with eight in-house specialists and no subcontracting. Founder and CEO Stepan takes every first call and stays in the accounts. It has been buying media and building brands since 2016.
+
+The process has four steps: audit the whole customer journey, build what is missing (offer, positioning, funnel), deploy channels together, then compound with weekly and monthly refinement. Clients rarely need all ten services at once; work usually starts with the two or three areas leaking the most money, and the agency may say to fix the offer before spending on media.
+
+Service pages share one structure: what the service involves, how it is run, how it connects to the rest of the system, a case study, and a 30-minute strategy call. Meta Ads is framed as a creative auction where targeting matters less each year, so the team tests new angles weekly and produces creative in house. Google Ads captures demand that already exists, using intent segmentation, constrained Performance Max, Local Services Ads and negative keywords. SEO starts with Google Business Profile and the map pack for local businesses, targets commercially valuable searches, and is honest that it is slow but compounding. AEO aims to make the business the source AI assistants cite; GEO aims to have models recommend the brand by name and is described as experimental. Content is built to sell first, with one production day feeding ads, organic, landing pages and email, often featuring real customers, staff and founders. Social is run like a media property, with DMs treated as a sales channel tied to the CRM. CRM and automation fix leaks after the form fill: speed-to-lead, follow-up, reminders and reactivation, on a GoHighLevel pipeline the client owns. Brand and positioning narrows the message to the one real reason customers choose the business and tests it with a small paid budget. Funnels and web argue the page decides what traffic costs.
+
+Proof: $4M+ in client revenue, a 7.4x trailing-12-month ROAS, and four case studies (OLYMP Fight Club, Athinas Cake Studio, Your Authorized Rep, Crescendo School of Music) with spend, leads and cost-per-lead tables. Testimonials come from Aram Grigorian of OLYMP Fight Club and Joseph Basso of Pinnacle Life Group. The best fit is a local service business, multi-location brand, high-ticket or founder-led company, or referral-dependent business with a $1,000+ ticket or $3,000+ lifetime value. The call to action is a free 30-minute review of the prospect's numbers, with a straight answer on fit.
+</site_text>
+
+Return the JSON object now.

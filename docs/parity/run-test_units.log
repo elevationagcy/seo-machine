@@ -1,0 +1,62 @@
+PASS positive contrast: "It's not just marketing, it's a system." -> ['contrast']
+PASS positive contrast: 'This is not about ads; this is about revenue.' -> ['contrast']
+PASS positive contrast: "We're not only an agency. We're a partner." -> ['contrast']
+PASS positive contrast: "Don't just run ads, do the follow-up too." -> ['contrast']
+PASS positive contrast: "Don't guess at budgets. Instead measure closed revenue." -> ['contrast']
+PASS positive contrast: 'We offer not just leads but booked calls.' -> ['contrast']
+PASS positive contrast: "The work isn't about clicks, it's about customers." -> ['contrast']
+PASS positive contrast: "That's not a cost; that's an investment." -> ['contrast']
+PASS positive dash: 'One team runs it all — ads, search and CRM.' -> ['dash']
+PASS positive dash: 'We answer fast—usually the same day.' -> ['dash']
+PASS positive dash: 'Results matter – not reports.' -> ['dash']
+PASS positive banned: 'We help you unlock growth.' -> ['banned']
+PASS positive banned: 'A seamless handoff between channels.' -> ['banned']
+PASS positive banned: "In today's market, speed wins." -> ['banned']
+PASS positive banned: 'Take your marketing to the next level.' -> ['banned']
+PASS positive banned: 'Our team will delve into your numbers.' -> ['banned']
+PASS positive banned: "Whether you're a dentist or a plumber, call us." -> ['banned']
+PASS positive banned: 'It’s important to note that results vary.' -> ['banned']
+PASS negative: 'One team runs ads, search and CRM against a single revenue target.' -> []
+PASS negative: 'Most engagements start with the two or three areas losing the most money.' -> []
+PASS negative: 'The first call is a free 30-minute review of your numbers.' -> []
+PASS negative: 'Pages of 400–500 words can rank well.' -> []
+PASS negative: 'We use a well-known, two-step intake process.' -> []
+PASS negative: "Don't worry about the setup; the team handles it." -> []
+PASS negative: "It's a four-step process: audit, build, deploy, compound." -> []
+PASS negative: 'This is the page for ADU builders in Glendale.' -> []
+PASS negative: 'Clients keep ownership of every ad account.' -> []
+PASS negative: 'Not every business is a fit, and the founder says so on the first call.' -> []
+PASS negative: "We're based in Glendale and serve the San Fernando Valley." -> []
+PASS negative: 'Landscaping companies need different pages than plumbers.' -> []
+PASS negative: 'The team tracks leads to closed revenue each month.' -> []
+PASS negative: 'Elevated ceilings are common in Glendale remodels.' -> []
+<h1>Hi &lt;img src=x onerror=1&gt;</h1>
+<p>x and <a href="https://ok.example/a?b=1&amp;c=2">y</a> and [z](https://x&quot; onmouseover=&quot;1)</p>
+<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>
+<p><strong>bold</strong> <em>it</em> <code>code &lt;b&gt;</code></p>
+PASS md: raw <img onerror> is escaped
+PASS md: javascript: link not emitted as href
+PASS md: https link emitted
+PASS md: no attribute injection, no script tag
+PASS md: bold/italic/code
+PASS md: table
+PASS md: lists, nested list, headings
+PASS md: no classes or inline styles
+PASS md: [ADD] highlighted in preview
+PASS delimiter format round-trips 
+PASS parser: missing ===END=== reported as incomplete
+PASS parser: fenced JSON array of schema blocks
+PASS snapshot adapter tolerates shapes ['a:A', 'b:B', 'c:C', 'd:D', 'e:E']
+PASS client form: existingPages round-trips through the editor format (incl. extra keys)
+PASS client form: competitors round-trips through the editor format (incl. extra keys)
+PASS client form: services round-trips through the editor format (incl. extra keys)
+PASS client form: audience round-trips through the editor format (incl. extra keys)
+PASS client form: founders round-trips through the editor format (incl. extra keys)
+PASS client form: proofPoints round-trips through the editor format (incl. extra keys)
+PASS client form: editing a page title keeps its h1 and purpose
+PASS same-intent signature ['agency seo', 'agency seo', 'agency seo', 'agency seo', 'ads agency meta']
+PASS distinctness: city/service swap scores 1, unrelated text 0
+FAIL no console errors [('network', 'http://127.0.0.1:PORT/'), ('network', 'http://127.0.0.1:PORT/api/state'), ('network', 'http://127.0.0.1:PORT/api/meta')]
+
+54/55 passed
+  FAILED: no console errors [('network', 'http://127.0.0.1:PORT/'), ('network', 'http://127.0.0.1:PORT/api/state'), ('network', 'http://127.0.0.1:PORT/api/meta')]

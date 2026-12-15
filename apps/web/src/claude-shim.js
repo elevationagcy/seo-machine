@@ -1,0 +1,121 @@
+/* ===== server connection: provides the three capabilities the v2 page asked its host for =====
+ * The v2 page called window.claude.use("db" | "sample" | "downloads"). On the server those are:
+ *   db        -> this API (documents in Postgres), polled for changes every few seconds
+ *   sample    -> POST /api/ai/sample (only the profile-fill and keyword-suggestion prompts;
+ *                pipeline jobs run in the background worker, not in the browser)
+ *   downloads -> an ordinary browser download
+ * The v2 store (20-store.js) and app (80-app.js) run unchanged on top of this.
+ */
+(function () {
+  "use strict";
+  const COLS = ["clients", "assets", "settings", "pages", "metrics", "audits"];
+  const mirror = {}; COLS.forEach((c) => { mirror[c] = new Map(); });
+  const handlers = {}; COLS.forEach((c) => { handlers[c] = new Set(); });
+  const stateListeners = new Set();
+  let since = null, polling = false, timer = 0, meta = null, lastState = null, failures = 0;
+
+  async function api(method, path, body) {
+    const r = await fetch(path, { method, headers: body !== undefined ? { "Content-Type": "application/json" } : {}, body: body !== undefined ? JSON.stringify(body) : undefined, credentials: "same-origin", cache: "no-store" });
+    let j = null; try { j = await r.json(); } catch (e) { /* empty body */ }
+    if (!r.ok) { const err = (j && j.error) || {}; throw { code: err.code || "http_" + r.status, message: err.message || "HTTP " + r.status, status: r.status }; }
+    return j;
+  }
+
+  function snapshot(col) { return Array.from(mirror[col].entries()).map(([id, data]) => ({ id, data })); }
+  function emitCol(col) { const s = snapshot(col); handlers[col].forEach((h) => { try { h(s); } catch (e) { console.error(e); } }); }
+
+  async function poll() {
+    if (polling) return; polling = true;
+    clearTimeout(timer);
+    try {
+      const st = await api("GET", "/api/state" + (since ? "?since=" + encodeURIComponent(since) : ""));
+      failures = 0;
+      const changed = new Set();
+      if (st.full) COLS.forEach((c) => { mirror[c] = new Map(); changed.add(c); });
+      for (const c of COLS) for (const d of (st.docs && st.docs[c]) || []) { mirror[c].set(d.id, d.data); changed.add(c); }
+      for (const d of st.deleted || []) if (mirror[d.collection] && mirror[d.collection].delete(d.id)) changed.add(d.collection);
+      since = st.serverTime;
+      changed.forEach(emitCol);
+      lastState = st;
+      stateListeners.forEach((f) => { try { f(st); } catch (e) { console.error(e); } });
+    } catch (e) {
+      failures++;
+      console.warn("[server] poll failed", e);
+    } finally {
+      polling = false;
+      const running = lastState && lastState.runner && lastState.runner.state === "running";
+      timer = setTimeout(poll, failures ? Math.min(30000, 2000 * failures) : running ? 1000 : 4000);
+    }
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+
+  const db = {
+    collection(col) {
+      return {
+        onSnapshot(handler, onErr) {
+          handlers[col].add(handler);
+          if (lastState) handler(snapshot(col)); else poll().catch(onErr);
+          return () => handlers[col].delete(handler);
+        },
+        doc(id) {
+          const path = "/api/docs/" + encodeURIComponent(col) + "/" + encodeURIComponent(id);
+          return {
+            set: async (obj) => { await api("PUT", path, obj); mirror[col].set(id, obj); setTimeout(poll, 300); },
+            delete: async () => { await api("DELETE", path); mirror[col].delete(id); setTimeout(poll, 300); },
+          };
+        },
+      };
+    },
+  };
+
+  /** The v2 "sample" contract, served by the API. Streaming is not forwarded: onText gets the whole reply once. */
+  function makeSample() {
+    const call = async (input, opts, json) => {
+      opts = opts || {};
+      const ctl = new AbortController();
+      if (opts.signal) { if (opts.signal.aborted) throw { code: "aborted", message: "Stopped" }; opts.signal.addEventListener("abort", () => ctl.abort(), { once: true }); }
+      try {
+        const r = await fetch("/api/ai/sample", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ input, json: !!json }), signal: ctl.signal, credentials: "same-origin" });
+        let j = null; try { j = await r.json(); } catch (e) { /* none */ }
+        if (!r.ok) { const err = (j && j.error) || {}; throw { code: err.code === "cancelled" ? "aborted" : err.code || "error", message: err.message || "HTTP " + r.status }; }
+        if (!json && typeof opts.onText === "function") { try { opts.onText({ text: j.text, delta: j.text }); } catch (e) { /* display only */ } }
+        return json ? j.value : { text: j.text, truncated: !!j.truncated };
+      } catch (e) {
+        if (e && e.name === "AbortError") throw { code: "aborted", message: "Stopped" };
+        throw e;
+      }
+    };
+    const s = (input, opts) => call(input, opts, false);
+    s.json = (input, opts) => call(input, opts, true);
+    return s;
+  }
+
+  const downloads = {
+    async save({ filename, data }) {
+      const blob = data instanceof Blob ? data : new Blob([data], { type: /\.json$/i.test(filename) ? "application/json" : /\.csv$/i.test(filename) ? "text/csv" : /\.html?$/i.test(filename) ? "text/html" : "text/plain" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = filename || "download.txt";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    },
+  };
+
+  // A window.claude that is already defined (only ever a test double: the legacy suites inject
+  // fakes before the page loads) is left in place, so those suites test the unchanged v2 code.
+  if (!window.claude) window.claude = {
+    async use(name) {
+      if (name === "db") return db;
+      if (name === "downloads") return downloads;
+      if (name === "sample") {
+        try { meta = meta || await api("GET", "/api/meta"); } catch (e) { return null; }
+        return meta && meta.llm && meta.llm.available && meta.llm.mode !== "mock" ? makeSample() : null;
+      }
+      return null;
+    },
+  };
+  window.__seoServer = {
+    api, poll,
+    onState(fn) { stateListeners.add(fn); if (lastState) fn(lastState); return () => stateListeners.delete(fn); },
+    get state() { return lastState; },
+  };
+})();

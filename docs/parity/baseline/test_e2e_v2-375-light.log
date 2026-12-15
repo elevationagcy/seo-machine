@@ -1,0 +1,95 @@
+PASS client imported
+PASS site pages: the cannot-open-websites note
+PASS site pages: every existing page listed before any snapshot
+PASS site pages: 'no snapshot' shown
+PASS capture: extraction shown for correction (title, noindex)
+PASS capture: body text and outline extracted
+PASS capture: snapshot saved as pages/monetize-brands--service-meta-ads
+PASS capture: doc has every spec field
+PASS capture: page facts appended to the profile's site text
+PASS site pages: high findings counted (3)
+PASS audit: findings with fixes in the snapshot view
+PASS hostile: nothing executed, no handler/iframe/script/img reached the live DOM [] 0
+PASS hostile: literal markup shown as text
+PASS bulk: URL guessed from canonical; blank when unknown
+PASS bulk: two uploaded pages saved
+PASS overlap set by hand
+PASS decision 'improve' queues an improve job directly when a snapshot exists [['improve', 'meta ads agency los angeles', 'monetize-brands--service-meta-ads']]
+PASS decision stored on the keyword
+PASS no snapshot: capture dialog opens first with the URL
+PASS improve job queued after the capture is saved [['improve', 'meta ads agency los angeles', 'monetize-brands--service-meta-ads'], ['improve', 'seo agency glendale', 'monetize-brands--service-seo']]
+PASS paste-text snapshot saved
+PASS new-page decision requires a reason
+PASS new-page reason stored
+PASS run: improve pipeline steps shown 'Brief\nReview existing page\nRewrite\nReview 1 (running)\nRevise 1\nReview 2\nRevise 2\nReview 3\nRevise 3\nReview 4\nFinal'
+PASS improve asset: kind, sourcePageId, sourceSnapshotAt
+PASS improve asset: Before = existing page review 5.2, After 9.2
+PASS improve: slug kept; change listed as a 301 recommendation, not applied
+PASS improve: changes from the reviser plus page-computed fallback ['title', 'h1', 'body', 'links', 'meta', 'headings']
+PASS improve: original page stored on the asset
+PASS second improve job done; keyword marked done
+PASS Changes tab: before/after for title, meta, H1, outline
+PASS Changes tab: word-level body diff
+PASS Changes tab: slug recommendation and why-list
+PASS scorecard labels the existing-page review
+PASS import: KP UTF-16 file read, columns auto-mapped
+PASS import: metrics merged onto existing keyword {'volume': 140, 'difficulty': 45, 'cpc': 15.33, 'source': 'Google Ads Keyword Planner', 'importedAt': '2026-12-15T01:45:23.513Z'}
+PASS import: new keyword added with source import
+PASS import: Ahrefs ranking 5-20 sets the overlap to the ranking URL
+PASS keywords: v2 disclaimer
+PASS keywords: sortable by volume (desc first) -> new keyword from planner
+PASS keywords: opportunity hint with tooltip
+PASS SERP: plain Open Google link
+PASS SERP: notes stored on the keyword {'top3': ['Agency A', 'Agency B', 'Yelp list'], 'targeting': 'mixed', 'localPack': True, 'lists': False, 'forums': False, 'aiOverview': True, 'verdict': 'later', 'notes': '', 'checkedAt': '2026-12-15T01:45:24.978Z'}
+PASS SERP: verdict shown in the table
+PASS settings: extra criterion saved
+PASS settings: four built-in asset types listed
+PASS settings: custom type stored case-study
+PASS settings: built-in edited
+PASS settings: reset built-in to default
+PASS settings: client overrides stored {'writerInstructions': 'Mention the Glendale office once.', 'preferredType': 'landing', 'ctaText': 'Book a free strategy call', 'targetScore': 9}
+PASS settings: fixed guardrails shown read-only
+PASS exact prompt: custom type, client override, job instructions, CTA
+PASS exact prompt: reviewer includes the extra criterion
+PASS custom type job ran; instructions stored on the asset (passed)
+PASS extra criterion scored and stored with its name
+PASS custom type (checks: none) skipped keyword placement lint
+PASS scorecard shows the extra criterion column
+PASS revise with instructions: one revise + one review, history continues
+PASS workflow: approved, assignee, due date stored
+PASS publish: URL required, filled from website + slug, publishedAt set
+PASS publish: URL editable
+PASS export tab: publishing checklist
+PASS export tab: copy for WordPress / GoHighLevel-Webflow
+PASS library: stage counts '2\ndraft\n0\nreviewed\n0\napproved\n1\npublished'
+PASS library: filter by stage
+PASS library: filter by assignee; due date shown
+PASS library: unpublished asset past its due date flagged overdue; due filter
+PASS results: banner
+PASS results: empty state explains the export
+PASS results: zip upload refused with an explanation
+PASS results: Pages.csv detected
+PASS results: date range must be confirmed
+PASS results: dated snapshots metrics/clientId--date--kind, other sites dropped [['monetize-brands--2026-09-01--pages', 2], ['monetize-brands--2026-12-01--pages', 4]]
+PASS results: data-triggered actions shown
+PASS results: published asset joined by URL with sparkline
+PASS results: rewrite title/meta queues a limited revise job
+PASS results: limited revise left the body unchanged
+PASS results: query export detected
+PASS results: queries join and cannibalisation with both URLs
+PASS AI checks: plain statement; prompts seeded from keywords
+PASS AI checks: mention rate per engine
+PASS AI checks: log stored on audits/{clientId}
+PASS links tab: suggestions per asset
+PASS technical: items pre-filled from snapshots
+PASS technical: status stored on audits/{clientId}
+PASS batch export: JSON, Markdown, CSV manifest
+PASS batch export: CSV manifest header
+PASS 390: nav collapsed behind the Menu button
+PASS 390: menu opens
+PASS 390: menu closes after navigating
+PASS pages and metrics persist after reload
+PASS zero console errors / native dialogs / network []
+PASS no page-level horizontal overflow []
+
+93/93 passed

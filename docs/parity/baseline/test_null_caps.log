@@ -1,0 +1,63 @@
+PASS null-light-1280: footer shows localStorage store
+PASS null-light-1280: footer shows AI unavailable
+PASS null-light-1280: client created and in switcher
+PASS null-light-1280: fill-profile disabled with reason 'AI is unavailable in this view'
+PASS null-light-1280: view pages renders
+PASS null-light-1280: view keywords renders
+PASS null-light-1280: Suggest disabled with reason
+PASS null-light-1280: view run renders
+PASS null-light-1280: Start disabled with reason 'AI is unavailable in this view'
+PASS null-light-1280: view library renders
+PASS null-light-1280: view results renders
+PASS null-light-1280: view playbook renders
+PASS null-light-1280: view settings renders
+PASS null-light-1280: client persisted after reload
+PASS null-light-1280: zero console errors / native dialogs / network requests []
+PASS null-light-390: footer shows localStorage store
+PASS null-light-390: footer shows AI unavailable
+PASS null-light-390: client created and in switcher
+PASS null-light-390: fill-profile disabled with reason 'AI is unavailable in this view'
+PASS null-light-390: view pages renders
+PASS null-light-390: view keywords renders
+PASS null-light-390: Suggest disabled with reason
+PASS null-light-390: view run renders
+PASS null-light-390: Start disabled with reason 'AI is unavailable in this view'
+PASS null-light-390: view library renders
+PASS null-light-390: view results renders
+PASS null-light-390: view playbook renders
+PASS null-light-390: view settings renders
+PASS null-light-390: client persisted after reload
+PASS null-light-390: zero console errors / native dialogs / network requests []
+PASS null-dark-1280: footer shows localStorage store
+PASS null-dark-1280: footer shows AI unavailable
+PASS null-dark-1280: client created and in switcher
+PASS null-dark-1280: fill-profile disabled with reason 'AI is unavailable in this view'
+PASS null-dark-1280: view pages renders
+PASS null-dark-1280: view keywords renders
+PASS null-dark-1280: Suggest disabled with reason
+PASS null-dark-1280: view run renders
+PASS null-dark-1280: Start disabled with reason 'AI is unavailable in this view'
+PASS null-dark-1280: view library renders
+PASS null-dark-1280: view results renders
+PASS null-dark-1280: view playbook renders
+PASS null-dark-1280: view settings renders
+PASS null-dark-1280: client persisted after reload
+PASS null-dark-1280: zero console errors / native dialogs / network requests []
+PASS null-dark-390: footer shows localStorage store
+PASS null-dark-390: footer shows AI unavailable
+PASS null-dark-390: client created and in switcher
+PASS null-dark-390: fill-profile disabled with reason 'AI is unavailable in this view'
+PASS null-dark-390: view pages renders
+PASS null-dark-390: view keywords renders
+PASS null-dark-390: Suggest disabled with reason
+PASS null-dark-390: view run renders
+PASS null-dark-390: Start disabled with reason 'AI is unavailable in this view'
+PASS null-dark-390: view library renders
+PASS null-dark-390: view results renders
+PASS null-dark-390: view playbook renders
+PASS null-dark-390: view settings renders
+PASS null-dark-390: client persisted after reload
+PASS null-dark-390: zero console errors / native dialogs / network requests []
+PASS no page-level horizontal overflow in any screenshot []
+
+61/61 passed

@@ -1,0 +1,27 @@
+# Secrets: never committed. They live in /opt/seo/secrets.env on the VPS (mode 600).
+secrets.env
+*.env
+.env*
+!.env.example
+*.pem
+*.key
+service-account*.json
+*credentials*.json
+
+# Build and runtime
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+*.log
+!docs/parity/**/*.log
+.DS_Store
+
+# Local database dumps and backups
+*.dump
+*.sql.gz
+backups/
+
+# Screenshots written by the legacy suites when they run
+legacy/artifact/tests/shots/

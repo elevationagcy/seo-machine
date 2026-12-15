@@ -1,0 +1,20 @@
+{
+  "name": "seo-machine",
+  "private": true,
+  "version": "3.0.0-phase1a",
+  "description": "Monetize Brands SEO Asset Machine v3",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @seo/kernel && npm run build -w @seo/server && npm run build -w @seo/web",
+    "test": "npm test -w @seo/kernel && npm test -w @seo/server && npm test -w @seo/web",
+    "typecheck": "tsc -p apps/server --noEmit && tsc -p packages/kernel --noEmit",
+    "parity": "npm run legacy-on-server -w @seo/server && python3 scripts/parity_table.py"
+  }
+}

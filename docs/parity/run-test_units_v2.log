@@ -1,0 +1,166 @@
+PASS extract: title 'Meta Ads Agency in Los Angeles | Monetize Brands'
+PASS extract: meta description (case-insensitive name)
+PASS extract: canonical
+PASS extract: robots noindex detected
+PASS extract: first h1 and count
+PASS extract: h2/h3 outline [{'level': 2, 'text': 'How Meta ads work for service businesses'}, {'level': 3, 'text': 'What happens on the first call'}]
+PASS extract: headings kept as markdown in text
+PASS extract: list items as '- ' lines
+PASS extract: main preferred; nav/aside/footer excluded
+PASS extract: script/style text excluded
+PASS extract: JSON-LD @graph types ['ProfessionalService', 'BreadcrumbList', 'WebPage', 'FAQPage'], broken block counted
+PASS extract: internal links resolved ['https://monetizebrands.com/', 'https://monetizebrands.com/services', 'https://monetizebrands.com/about', 'https://monetizebrands.com/contact', 'https://monetizebrands.com/privacy']
+PASS extract: external links dropped
+PASS extract: image alts [{'alt': 'Meta ads team reviewing creative'}, {'alt': None}]
+PASS extract: word count 96
+PASS extract: inline script in parsed page did not run
+PASS extract: body fallback strips chrome '# Plumber in Glendale\n\nWe fix drains.'
+PASS hostile: nothing executed (no __pwned globals) []
+PASS hostile: javascript: link not extracted
+PASS hostile: entities decoded to plain text 'Hostile <page>' 'Hello there <script>'
+PASS hostile: script bodies not in text
+PASS hostile: literal markup survives as text (escaped later on display)
+PASS hostile: extractor returns plain data only
+PASS hostile: text inserted as a text node creates no elements
+{'thin': 'high', 'noindex': 'high', 'schema-invalid': 'high', 'schema-retired': 'medium', 'img-alt': 'medium'}
+PASS audit: noindex and thin content are high
+PASS audit: retired FAQPage and broken JSON-LD flagged
+PASS audit: image without alt
+PASS audit: enough internal links -> no finding
+PASS audit: every finding has a one-line fix
+PASS audit: same H2 list on 3 pages = templated headings, high ['meta-missing:high', 'templated-headings:high', 'near-duplicate:high', 'title-short:low', 'slogan-headings:low']
+PASS audit: near-duplicate body across snapshots
+PASS audit: slogan-style headings (no service/area/industry words)
+PASS audit: review markup, two H1s, H3 before H2, no meta, no internal links ['meta-missing:high', 'thin:high', 'schema-review:high', 'h1-count:medium', 'heading-order:medium', 'schema-org:medium', 'internal-links:medium']
+PASS audit: dash/banned checks; pasted text skips schema/link checks ['no-h2', 'copy-dash', 'copy-banned', 'title-short', 'meta-short']
+PASS csv: Keyword Planner UTF-16 decoded, tab-delimited, header after 2 title rows 2
+PASS csv: KP columns mapped {'keyword': 0, 'volume': 2, 'difficulty': 6, 'cpc': 8}
+PASS csv: KP record {'keyword': 'meta ads agency los angeles', 'url': '', 'volume': 140, 'difficulty': 45, 'cpc': 15.33, 'clicks': None, 'impressions': None, 'ctr': None, 'position': None}
+PASS csv: '1,300' parsed; source guessed
+PASS csv: UTF-16 without BOM detected by zero bytes
+PASS csv: Search Console Pages.csv mapped {'url': 0, 'clicks': 1, 'impressions': 2, 'ctr': 3, 'position': 4}
+PASS csv: CTR percent and position parsed
+PASS csv: Ahrefs quoted comma in keyword and '1,200' volume {'keyword': 'meta ads agency, los angeles', 'url': 'https://monetizebrands.com/service-meta-ads', 'volume': 1200, 'difficulty': 23, 'cpc': 2.5, 'clicks': 40, 'impressions': None, 'ctr': None, 'position': 7}
+PASS csv: doubled quotes unescaped
+PASS csv: Ahrefs KD / current position / current URL mapped {'keyword': 1, 'url': 7, 'volume': 2, 'difficulty': 3, 'cpc': 4, 'clicks': 5, 'position': 6}
+PASS csv: empty cells -> null
+PASS csv: newline inside quotes, CRLF [['a', 'b'], ['line one\nline two', '2'], ['x', '']]
+PASS csv: zip detected
+PASS csv: number parsing [1200, 3.4, 12, 10, 10000, 1234.5, None, None]
+PASS merge: matched by normalised text, 1 new 2/1
+PASS merge: metrics stored with source and importedAt
+PASS merge: ranking 5-20 with traffic sets the overlap URL
+PASS merge: existing overlap and fields kept
+PASS merge: new keyword source import
+PASS merge: addNew false skips unknown keywords
+PASS merge: new keywords capped at 300, top by impressions
+PASS opportunity rules ['improve', 'protect', 'unknown', 'later', 'go', 'Go (bottom of funnel)', 'go', 'go']
+PASS opportunity: course rule stated
+[
+{
+"url": "https://monetizebrands.com/service-meta-ads/",
+"asset": null,
+"clicks": 14,
+"pos": 8.4,
+"dClicks": 5,
+"dPos": -2.8,
+"days": null,
+"acts": [
+"improve"
+],
+"series": [
+700,
+900
+]
+},
+{
+"url": "https://monetizebrands.com/services/meta-ads-agency-los-angeles",
+"asset": "a1",
+"clicks": 2,
+"pos": 3.1,
+"dClicks": 2,
+"dPos": null,
+"days": 64,
+"acts": [
+"title"
+],
+"series": [
+0,
+640
+]
+},
+{
+"url": "https://monetizebrands.com/about",
+"asset": null,
+"clicks": 0,
+"pos": 22,
+"dClicks": 0,
+"dPos": null,
+"days": null,
+"acts": [],
+"series": [
+0,
+15
+]
+},
+{
+"url": "https://monetizebrands.com/old-page",
+"asset": "a2",
+"clicks": 0,
+"pos": null,
+"dClicks": 0,
+"dPos": null,
+"days": 186,
+"acts": [
+"merge"
+],
+"series": [
+0,
+0
+]
+}
+]
+PASS results: rows for other sites left out of the snapshot
+PASS results: snapshot id clientId--date--kind, sorted by impressions
+PASS results: snapshot page joined despite trailing slash, deltas {'url': 'https://monetizebrands.com/service-meta-ads/', 'asset': None, 'clicks': 14, 'pos': 8.4, 'dClicks': 5, 'dPos': -2.8, 'days': None, 'acts': ['improve'], 'series': [700, 900]}
+PASS results: position 8.4 with impressions -> improve ['improve']
+PASS results: published asset joined; 640 impressions, CTR 0.31% at 3.1 -> rewrite title {'url': 'https://monetizebrands.com/services/meta-ads-agency-los-angeles', 'asset': 'a1', 'clicks': 2, 'pos': 3.1, 'dClicks': 2, 'dPos': None, 'days': 64, 'acts': ['title'], 'series': [0, 640]}
+PASS results: 90+ days, no impressions -> merge or remove {'url': 'https://monetizebrands.com/old-page', 'asset': 'a2', 'clicks': 0, 'pos': None, 'dClicks': 0, 'dPos': None, 'days': 186, 'acts': ['merge'], 'series': [0, 0]}
+PASS results: www/trailing-slash variants match; position 22 -> no action
+PASS results: unpublished assets not listed
+PASS results: queries join by normalised keyword [{'k': 'Meta ads agency Los Angeles', 'pos': 9.3, 'imp': 410, 'missing': False}, {'k': 'not searched', 'pos': None, 'imp': 0, 'missing': True}]
+PASS results: two URLs for one query -> possible cannibalisation [{'query': 'meta ads agency los angeles', 'pages': [{'url': 'https://monetizebrands.com/service-meta-ads', 'impressions': 300, 'position': 9}, {'url': 'https://monetizebrands.com/services/meta-ads-agency-los-angeles', 'impressions': 110, 'position': 12}]}]
+PASS results: capped at 2,000 rows (and under 200 KB), top by impressions {'n': 1312, 'top': 2999, 'size': 186512}
+PASS diff: runs rebuild both sides [{'t': 'eq', 'text': 'the quick'}, {'t': 'del', 'text': 'brown'}, {'t': 'ins', 'text': 'red'}, {'t': 'eq', 'text': 'fox'}, {'t': 'del', 'text': 'jumps'}, {'t': 'ins', 'text': 'leaps'}, {'t': 'eq', 'text': 'over the lazy dog'}, {'t': 'ins', 'text': 'today'}]
+PASS diff: minimal word-level edits
+PASS diff: 5,000-word LCS keeps every surviving word {'mode': 'word', 'eq': 4514, 'del': 486, 'bLen': 4515, 'ms': 118.60000000009313}
+PASS diff: 5,000 words in 119 ms
+PASS diff: over 6,000 words falls back to paragraph level
+PASS changes: delimiter field parsed [{'area': 'title', 'before': 'Old', 'after': 'New', 'why': 'keyword first'}, {'area': 'meta', 'before': 'a', 'after': 'b', 'why': 'longer'}, {'area': 'body', 'before': 'x', 'after': 'y', 'why': 'z'}, {'area': 'links', 'before': '/old', 'after': '/services/new', 'why': 'recommended new slug, needs a 301 redirect'}]
+PASS changes: page computes title/meta/h1/headings fallback [{'area': 'title', 'before': 'A', 'after': 'B', 'why': 'x'}, {'area': 'h1', 'before': 'H', 'after': 'H2 new', 'why': '(changed; listed by the page, no reason given)', 'computed': True}, {'area': 'headings', 'before': 'One', 'after': 'One\nTwo', 'why': '(changed; listed by the page, no reason given)', 'computed': True}]
+PASS types: four built-in records [['landing', 'landing', True, 7], ['article', 'article', True, 7], ['faq', 'faq', True, 7], ['local', 'local', True, 0]]
+PASS types: edited built-in replaces default; custom appended
+PASS prompt: custom type instructions with tokens expanded
+PASS prompt: fixed rules, then house rules, then custom instructions
+PASS prompt: house writer rules, client and job instructions included
+PASS prompt: fixed guardrails ([ADD] rule, no review markup) in the fixed block
+PASS prompt: client CTA override in brief
+PASS prompt: output format drops fields the custom type does not output
+PASS prompt: house review prompt, extra criterion in schema, client reviewer instructions
+PASS prompt: edited built-in instructions used
+PASS lint: custom type with profile none checks only its own fields ['no-h2', 'meta', 'slug', 'word-count']
+PASS types: unknown type id falls back safely
+PASS prompt: improve rewrite keeps slug, recommends 301, preserves facts
+PASS prompt: existing page facts allowed; changes field requested
+PASS prompt: Before review infers keyword and gets the audit findings
+PASS prompt: improve reviser also returns changes
+PASS prompt: defaults (no overrides) have no custom block
+PASS url: pageId and match key ['mb--home', 'mb--services-meta-ads', 150, 'monetizebrands.com/about', 'monetizebrands.com/about']
+PASS lint: v1 call shape (type id string) still works
+{'n': 35, 'sections': 9, 'au': {'crawl-screaming-frog-free-up-to-500-urls-200-noindex-pages-confirm-each-should-be-excluded': 'fail', 'audit-template-pass-status-200-indexable-pages-only-title-present-and-sensible-format-page': 'fail', 'audit-template-pass-status-200-indexable-pages-only-meta-description-present-120-158-chara': 'fail', 'audit-template-pass-status-200-indexable-pages-only-h1-present-on-every-page-homepage-opti': 'pass', 'page-level-qa-alt-text-on-every-image-share-preview-correct-affiliate-links-nofollow': 'fail', 'structured-data-from-snapshots': 'fail'}}
+PASS checklist: KB.audit parsed into items 35/9
+PASS checklist: noindex, duplicate titles, meta, alt, schema pre-filled from snapshots {'crawl-screaming-frog-free-up-to-500-urls-200-noindex-pages-confirm-each-should-be-excluded': 'fail', 'audit-template-pass-status-200-indexable-pages-only-title-present-and-sensible-format-page': 'fail', 'audit-template-pass-status-200-indexable-pages-only-meta-description-present-120-158-chara': 'fail', 'audit-template-pass-status-200-indexable-pages-only-h1-present-on-every-page-homepage-opti': 'pass', 'page-level-qa-alt-text-on-every-image-share-preview-correct-affiliate-links-nofollow': 'fail', 'structured-data-from-snapshots': 'fail'}
+FAIL no console errors / network [('network', 'http://127.0.0.1:PORT/'), ('network', 'http://127.0.0.1:PORT/api/state'), ('network', 'http://127.0.0.1:PORT/api/meta')]
+
+96/97 passed
+  FAILED: no console errors / network [('network', 'http://127.0.0.1:PORT/'), ('network', 'http://127.0.0.1:PORT/api/state'), ('network', 'http://127.0.0.1:PORT/api/meta')]
