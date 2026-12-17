@@ -163,7 +163,8 @@ describe("v2 screens on the server", () => {
   }, 240000);
 
   it("Stop and Resume from the Run screen", async () => {
-    await killWorker(); startWorkerProc(400);
+    // With the 8.0 target (D-031) a mock job can pass in its first round, so calls are slowed enough to stop it mid-job
+    await killWorker(); startWorkerProc(1500);
     const page = await openPage();
     await nav(page, "keywords");
     const kw = (await pool.query("SELECT data FROM clients WHERE id = 'monetize-brands'")).rows[0].data.keywords.find((k: any) => k.status === "new" && !k.assetId);
@@ -175,7 +176,7 @@ describe("v2 screens on the server", () => {
     await page.waitForFunction(() => !(document.querySelector("#startBtn") as HTMLButtonElement)?.disabled, null, { timeout: 10000 });
     await page.locator("#startBtn").click();
     await page.waitForFunction(() => (window as any).__seoam.Runner.state === "running" && (window as any).__seoam.Runner.jobs.some((j: any) => j.status === "running"), null, { timeout: 15000 });
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(600);
     await page.locator("#stopBtn").click();
     await page.waitForSelector("#pauseMsg", { timeout: 20000 });
     expect(await page.innerText("#pauseMsg")).toContain("Stopped. Press Resume");

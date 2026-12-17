@@ -17,7 +17,7 @@ import { MasterKey } from "../src/crypto/envelope.js";
 import { createDb, scoped } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { importLegacy } from "../src/import-legacy.js";
-import { runTask, tick, zonedParts } from "../src/jobs/schedule.js";
+import { runTask, tick, zonedParts, settleDataTasks } from "../src/jobs/schedule.js";
 import { startServices, TEST_APP_PASSWORD, TEST_BACKUP_PASSWORD, type Services } from "./helpers/services.js";
 import { makeUser, TEST_MASTER_KEY, testMk } from "./helpers/auth.js";
 
@@ -170,19 +170,21 @@ describe("scheduler", () => {
     let pings = 0;
     const deps = { cfg: { ...cfg, healthchecksUrl: "https://hc-ping.com/test-uuid" }, sys, mk: testMk(), backupUrl, alerter: null,
       fetchImpl: (async () => { pings++; return new Response("OK"); }) as any, log: () => {} };
+    // data tasks (Phase 2) start in the background and are covered in data.test.ts; here only the core tasks
+    const core = async (p: Promise<Record<string, string>>) => { const { ranks: _r, data: _d, speed: _s, ...rest } = await p; await settleDataTasks(); return rest; };
     // 02:00 in Los Angeles: heartbeat only
     const early = new Date("2026-12-17T10:00:00Z");
     expect(zonedParts(early, "America/Los_Angeles")).toMatchObject({ date: "2026-12-17", hour: 2, minute: 0 });
-    expect(await tick(deps, early)).toEqual({ heartbeat: "ran" });
-    expect(await tick(deps, early)).toEqual({ heartbeat: "skipped" });
+    expect(await core(tick(deps, early))).toEqual({ heartbeat: "ran" });
+    expect(await core(tick(deps, early))).toEqual({ heartbeat: "skipped" });
     // 04:30: heartbeat, backup and purge are all due
     const late = new Date("2026-12-17T12:30:00Z");
-    const r = await tick(deps, late);
+    const r = await core(tick(deps, late));
     expect(r).toEqual({ heartbeat: "ran", backup: "ran", purge: "ran" });
-    expect(await tick(deps, new Date("2026-12-17T12:31:00Z"))).toEqual({ heartbeat: "skipped", backup: "skipped", purge: "skipped" });
+    expect(await core(tick(deps, new Date("2026-12-17T12:31:00Z")))).toEqual({ heartbeat: "skipped", backup: "skipped", purge: "skipped" });
     expect(pings).toBe(2);
     expect(Object.keys(Object.fromEntries(objects))).toHaveLength(1);
-    const runs = (await admin.query("SELECT task, status FROM scheduler_runs ORDER BY started_at")).rows;
+    const runs = (await admin.query("SELECT task, status FROM scheduler_runs WHERE task IN ('heartbeat','backup','purge') ORDER BY started_at")).rows;
     expect(runs.filter((x) => x.task === "backup")).toEqual([{ task: "backup", status: "ok" }]);
   });
 

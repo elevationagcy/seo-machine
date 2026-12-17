@@ -21,11 +21,13 @@ import { DocError, deleteDoc, getRunnerSettings, getState, patchKeywords, putDoc
 import { JobError, clearFinished, createJob, getJob, getRunnerState, listJobs, removeJob, startRunner, stopRunner } from "./repo/jobs.js";
 import { clientIp, Limiter, loadAuth, registerAuthRoutes } from "./routes/auth.js";
 import { registerAccountRoutes } from "./routes/account.js";
+import { registerDataRoutes } from "./routes/data.js";
+import { dataClients, type DataClients } from "./data/factory.js";
 import { clientStatus } from "./clients.js";
 import { checkBudget, type BudgetCheck } from "./budgets.js";
 import type { Alerter } from "./alerts.js";
 
-export interface AppDeps { cfg: Config; pool: pg.Pool; redis: Redis | null; webDist?: string | null; mk?: MasterKey; alerter?: Alerter | null }
+export interface AppDeps { cfg: Config; pool: pg.Pool; redis: Redis | null; webDist?: string | null; mk?: MasterKey; alerter?: Alerter | null; data?: DataClients }
 
 declare module "fastify" { interface FastifyRequest { db: pg.Pool } }
 
@@ -117,6 +119,7 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
 
   registerAuthRoutes(app, { sys, redis, mk, limiter });
   registerAccountRoutes(app, { cfg, sys, raw, redis, mk, alerter: d.alerter ?? null, owner, who, limiter });
+  registerDataRoutes(app, { cfg, sys, redis, alerter: d.alerter ?? null, data: d.data ?? dataClients(cfg), who });
 
   /* ---- API ---- */
   app.get("/api/health", async () => {

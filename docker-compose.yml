@@ -26,6 +26,16 @@ x-app-env: &app-env
   SMTP_URL: ${SMTP_URL:-}
   ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-}
   ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
+  # Phase 2 measurement. The Google key is a file (install.sh --google), not a variable; if it's
+  # absent, Google is simply "not set up". The others come from secrets.env like the keys above.
+  GOOGLE_SA_KEY_FILE: /run/secrets/google-sa.json
+  PAGESPEED_API_KEY: ${PAGESPEED_API_KEY:-}
+  DATAFORSEO_LOGIN: ${DATAFORSEO_LOGIN:-}
+  DATAFORSEO_PASSWORD: ${DATAFORSEO_PASSWORD:-}
+
+# The whole key folder, read-only (a single-file mount would fail, or create a folder, while the
+# key is missing). install.sh keeps it at mode 711 and the key at uid 1000 (node), mode 400.
+x-secrets-mount: &secrets-mount /opt/seo/secrets:/run/secrets:ro
 
 x-app: &app
   build: .
@@ -33,6 +43,7 @@ x-app: &app
   restart: unless-stopped
   logging: *logging
   networks: [seo_internal]
+  volumes: [*secrets-mount]
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
@@ -126,7 +137,7 @@ services:
       BACKUP_S3_KEY_ID: ${BACKUP_S3_KEY_ID:-}
       BACKUP_S3_SECRET: ${BACKUP_S3_SECRET:-}
       HEALTHCHECKS_URL: ${HEALTHCHECKS_URL:-}
-    volumes: [backups:/backups]
+    volumes: [*secrets-mount, backups:/backups]
     mem_limit: 512m
 
   # Not started by default. Used by deploy/restore.sh (restore test into a scratch database).

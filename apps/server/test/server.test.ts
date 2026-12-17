@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 /**
  * Server tests on real Postgres 16 and Redis: migrations, legacy import, document rules,
  * job runs with the v2 MockLLM through the BullMQ worker, stop/resume, and recovery after
@@ -76,8 +77,9 @@ describe("migrations and legacy import", () => {
     expect((await pool.query("SELECT data FROM settings WHERE id = 'runner'")).rows[0].data.target).toBe(8);
     // simulate a database from before the decision: target 9.0, migration 0004 not yet applied
     await pool.query("UPDATE settings SET data = '{\"target\": 9.0, \"maxRounds\": 3}' WHERE id = 'runner'");
-    await pool.query("DELETE FROM drizzle.__drizzle_migrations WHERE id = (SELECT max(id) FROM drizzle.__drizzle_migrations)");
-    await runMigrations(svc.databaseUrl, { appPassword: TEST_APP_PASSWORD });
+    // run migration 0004 as a database that had not yet applied it would (later migrations exist now)
+    const sql = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", "db", "migrations", "0004_target_8.sql"), "utf8");
+    for (const stmt of sql.split("--> statement-breakpoint")) if (stmt.trim()) await pool.query(stmt);
     expect((await pool.query("SELECT data FROM settings WHERE id = 'runner'")).rows[0].data.target).toBe(8);
     expect((await pool.query("SELECT count(*)::int AS n FROM audit_log WHERE reason LIKE '%D-031%'")).rows[0].n).toBe(1);
   });

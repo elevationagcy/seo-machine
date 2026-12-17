@@ -36,6 +36,20 @@
       "when": 1797491153136,
       "tag": "0004_target_8",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797491322420,
+      "tag": "0005_phase2_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797491323310,
+      "tag": "0006_phase2_security",
+      "breakpoints": true
     }
   ]
 }

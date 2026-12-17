@@ -17,8 +17,8 @@
 import type pg from "pg";
 import type { Alerter } from "./alerts.js";
 
-export interface Budgets { llmTotalMonthUsd: number; llmPerClientMonthUsd: number; llmPerJobUsd: number }
-export const DEFAULT_BUDGETS: Budgets = { llmTotalMonthUsd: 150, llmPerClientMonthUsd: 50, llmPerJobUsd: 1.5 };
+export interface Budgets { llmTotalMonthUsd: number; llmPerClientMonthUsd: number; llmPerJobUsd: number; dataTotalMonthUsd: number; dataPerClientMonthUsd: number }
+export const DEFAULT_BUDGETS: Budgets = { llmTotalMonthUsd: 150, llmPerClientMonthUsd: 50, llmPerJobUsd: 1.5, dataTotalMonthUsd: 150, dataPerClientMonthUsd: 50 };
 export interface BudgetCheck { ok: boolean; which?: "total" | "client" | "job"; message: string }
 
 const TZ = "America/Los_Angeles";
@@ -28,7 +28,10 @@ export async function getBudgets(sys: pg.Pool): Promise<Budgets> {
   const r = await sys.query("SELECT data FROM settings WHERE id = 'budgets'");
   const d = r.rows[0]?.data ?? {};
   const num = (v: unknown, dflt: number) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : dflt);
-  return { llmTotalMonthUsd: num(d.llmTotalMonthUsd, DEFAULT_BUDGETS.llmTotalMonthUsd), llmPerClientMonthUsd: num(d.llmPerClientMonthUsd, DEFAULT_BUDGETS.llmPerClientMonthUsd), llmPerJobUsd: num(d.llmPerJobUsd, DEFAULT_BUDGETS.llmPerJobUsd) };
+  return {
+    llmTotalMonthUsd: num(d.llmTotalMonthUsd, DEFAULT_BUDGETS.llmTotalMonthUsd), llmPerClientMonthUsd: num(d.llmPerClientMonthUsd, DEFAULT_BUDGETS.llmPerClientMonthUsd), llmPerJobUsd: num(d.llmPerJobUsd, DEFAULT_BUDGETS.llmPerJobUsd),
+    dataTotalMonthUsd: num(d.dataTotalMonthUsd, DEFAULT_BUDGETS.dataTotalMonthUsd), dataPerClientMonthUsd: num(d.dataPerClientMonthUsd, DEFAULT_BUDGETS.dataPerClientMonthUsd),
+  };
 }
 
 export async function setBudgets(sys: pg.Pool, b: Budgets): Promise<void> {
@@ -65,7 +68,7 @@ export async function checkBudget(sys: pg.Pool, clientId: string | null, jobId?:
 }
 
 /** Month-to-date, projected month end, and per-client spend for the Account page. */
-export async function budgetSummary(sys: pg.Pool): Promise<{ budgets: Budgets; total: number; projected: number; perClient: Array<{ clientId: string; spent: number }>; dayOfMonth: number; daysInMonth: number }> {
+export async function budgetSummary(sys: pg.Pool): Promise<{ budgets: Budgets; total: number; projected: number; perClient: Array<{ clientId: string; spent: number }>; dayOfMonth: number; daysInMonth: number; dataTotal: number }> {
   const budgets = await getBudgets(sys);
   const total = await monthSpend(sys);
   const r = await sys.query(`SELECT client_id, coalesce(sum(cost_usd), 0)::float AS s FROM llm_calls WHERE created_at >= ${MONTH_START} AND client_id IS NOT NULL GROUP BY client_id ORDER BY s DESC`);
@@ -74,7 +77,8 @@ export async function budgetSummary(sys: pg.Pool): Promise<{ budgets: Budgets; t
       extract(epoch from (now() - ${MONTH_START}))::float AS elapsed`);
   const { day, days, elapsed } = d.rows[0];
   const elapsedDays = Math.max(elapsed / 86400, 1); // avoid wild projections on day 1
-  return { budgets, total, projected: (total / elapsedDays) * days, perClient: r.rows.map((x) => ({ clientId: x.client_id, spent: Number(x.s) })), dayOfMonth: day, daysInMonth: days };
+  const dataTotal = await dataMonthSpend(sys);
+  return { budgets, total, dataTotal, projected: (total / elapsedDays) * days, perClient: r.rows.map((x) => ({ clientId: x.client_id, spent: Number(x.s) })), dayOfMonth: day, daysInMonth: days };
 }
 
 /** Called after each recorded call: 80% and 100% alerts, once per budget per month. */
@@ -109,4 +113,29 @@ export function withBudget<T extends ((...a: any[]) => Promise<any>) & { json: (
   const g: any = async (i: any, o: any) => { await guard(); return sample(i, o); };
   g.json = async (i: any, o: any) => { await guard(); return sample.json(i, o); };
   return g as T;
+}
+
+/* ---- paid data APIs (DataForSEO): build prompt 6.2, $150/month total plus per-domain caps ---- */
+export async function dataMonthSpend(sys: pg.Pool, clientId?: string | null): Promise<number> {
+  const r = clientId
+    ? await sys.query(`SELECT coalesce(sum(cost_usd), 0)::float AS s FROM data_costs WHERE created_at >= ${MONTH_START} AND client_id = $1`, [clientId])
+    : await sys.query(`SELECT coalesce(sum(cost_usd), 0)::float AS s FROM data_costs WHERE created_at >= ${MONTH_START}`);
+  return Number(r.rows[0].s);
+}
+
+/** Checked before every paid data call; `estimate` is the call's known price. Reaching a cap pauses that data work. */
+export async function checkDataBudget(sys: pg.Pool, clientId: string | null, estimate = 0): Promise<BudgetCheck> {
+  const b = await getBudgets(sys);
+  const total = await dataMonthSpend(sys);
+  if (total + estimate > b.dataTotalMonthUsd) return { ok: false, which: "total", message: `Paused: the monthly data budget of ${usd(b.dataTotalMonthUsd)} would be passed (${usd(total)} spent this month). Raise it on the Account page, or wait for next month.` };
+  if (clientId) {
+    const c = await dataMonthSpend(sys, clientId);
+    if (c + estimate > b.dataPerClientMonthUsd) return { ok: false, which: "client", message: `Paused: this domain's monthly data budget of ${usd(b.dataPerClientMonthUsd)} would be passed (${usd(c)} spent this month).` };
+  }
+  return { ok: true, message: "" };
+}
+
+export async function recordDataCost(sys: pg.Pool, provider: string, clientId: string | null, endpoint: string, costUsd: number): Promise<void> {
+  if (!(costUsd > 0)) return;
+  await sys.query("INSERT INTO data_costs (provider, client_id, endpoint, cost_usd) VALUES ($1, $2, $3, $4)", [provider, clientId, endpoint, costUsd]);
 }

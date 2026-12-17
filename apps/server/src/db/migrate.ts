@@ -60,9 +60,14 @@ export async function runMigrations(adminUrl: string, opts: { appPassword?: stri
 /** Seed the budgets document from owner.yaml once (later changes are made in Settings). */
 export async function seedBudgets(adminUrl: string, owner: any): Promise<void> {
   const b = owner?.budgets ?? {};
-  const doc = { llmTotalMonthUsd: Number(b.llm_total_month_usd ?? 150), llmPerClientMonthUsd: Number(b.llm_per_client_month_usd ?? 50), llmPerJobUsd: Number(b.llm_per_job_usd ?? 1.5) };
+  const doc = { llmTotalMonthUsd: Number(b.llm_total_month_usd ?? 150), llmPerClientMonthUsd: Number(b.llm_per_client_month_usd ?? 50), llmPerJobUsd: Number(b.llm_per_job_usd ?? 1.5),
+    dataTotalMonthUsd: Number(b.dataforseo_total_month_usd ?? 150), dataPerClientMonthUsd: Number(b.dataforseo_per_domain_month_usd ?? 50) };
   const { pool } = createDb(adminUrl, 1);
-  try { await pool.query("INSERT INTO settings (id, data) VALUES ('budgets', $1) ON CONFLICT (id) DO NOTHING", [doc]); } finally { await pool.end(); }
+  try {
+    await pool.query("INSERT INTO settings (id, data) VALUES ('budgets', $1) ON CONFLICT (id) DO NOTHING", [doc]);
+    // Phase 2 added the data budget: add its fields to an existing budgets document without touching the rest
+    await pool.query(`UPDATE settings SET data = jsonb_build_object('dataTotalMonthUsd', $1::float, 'dataPerClientMonthUsd', $2::float) || data WHERE id = 'budgets' AND NOT (data ? 'dataTotalMonthUsd')`, [doc.dataTotalMonthUsd, doc.dataPerClientMonthUsd]);
+  } finally { await pool.end(); }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

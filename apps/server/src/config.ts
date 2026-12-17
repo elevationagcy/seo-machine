@@ -43,6 +43,13 @@ export interface Config {
     prefix: string; localDir: string; keepDays: number; keepLocalDays: number;
   };
   healthchecksUrl: string | null;
+  data: {
+    /** Path of the Google service account JSON key inside the container (mounted read-only). */
+    googleKeyFile: string | null;
+    pagespeedKey: string | null;
+    dataforseoLogin: string | null; dataforseoPassword: string | null;
+    /** tests only */ dataforseoBase?: string; googleTokenUri?: string; googleBases?: { webmasters?: string; searchconsole?: string; analyticsdata?: string }; pagespeedBase?: string;
+  };
   timezone: string;
   owner: any;
 }
@@ -111,6 +118,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       keepLocalDays: 7,
     },
     healthchecksUrl: env.HEALTHCHECKS_URL || null,
+    data: {
+      googleKeyFile: env.GOOGLE_SA_KEY_FILE || null,
+      pagespeedKey: env.PAGESPEED_API_KEY || null,
+      dataforseoLogin: env.DATAFORSEO_LOGIN || (isTodo(owner?.dataforseo?.login) ? null : owner?.dataforseo?.login ?? null),
+      dataforseoPassword: env.DATAFORSEO_PASSWORD || null,
+      dataforseoBase: env.DATAFORSEO_BASE || undefined,
+      googleTokenUri: env.GOOGLE_TOKEN_URI || undefined,
+      googleBases: env.GOOGLE_API_BASE ? { webmasters: env.GOOGLE_API_BASE + "/webmasters/v3", searchconsole: env.GOOGLE_API_BASE + "/v1", analyticsdata: env.GOOGLE_API_BASE + "/v1beta" } : undefined,
+      pagespeedBase: env.GOOGLE_API_BASE ? env.GOOGLE_API_BASE + "/pagespeedonline/v5" : undefined,
+    },
     timezone: owner?.timezone && !isTodo(owner.timezone) ? String(owner.timezone) : "America/Los_Angeles",
     owner,
   };
@@ -127,5 +144,7 @@ export function describeConfig(c: Config): Record<string, unknown> {
     alerts: { telegram: c.alerts.telegramToken && c.alerts.telegramChatId ? "set" : "missing", email: (c.alerts.resendKey || c.alerts.smtpUrl) && c.alerts.emailTo ? "set" : "missing" },
     backupOffsite: c.backup.endpoint && c.backup.bucket && c.backup.keyId && c.backup.secret ? `${c.backup.bucket} @ ${c.backup.endpoint}` : "not configured",
     healthchecks: c.healthchecksUrl ? "set" : "missing",
+    google: c.data.googleKeyFile ? "key file configured" : "missing", pagespeedKey: c.data.pagespeedKey ? "set" : "missing",
+    dataforseo: c.data.dataforseoLogin && c.data.dataforseoPassword ? "set" : "missing",
   };
 }

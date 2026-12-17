@@ -197,7 +197,7 @@ describe("roles", () => {
     expect((await admin.query("SELECT data FROM settings WHERE id = 'budgets'")).rowCount).toBe(0);
     expect((await post("/account/verify", { code: totpAt(o.totpSecret, now()), next: "/account" }, o.token)).statusCode).toBe(302);
     expect((await post("/account/budgets", { total: "200", client: "60", job: "2" }, o.token)).headers.location).toBe("/account?done=budgets");
-    expect((await admin.query("SELECT data FROM settings WHERE id = 'budgets'")).rows[0].data).toEqual({ llmTotalMonthUsd: 200, llmPerClientMonthUsd: 60, llmPerJobUsd: 2 });
+    expect((await admin.query("SELECT data FROM settings WHERE id = 'budgets'")).rows[0].data).toEqual({ llmTotalMonthUsd: 200, llmPerClientMonthUsd: 60, llmPerJobUsd: 2, dataTotalMonthUsd: 150, dataPerClientMonthUsd: 50 });
     const a = (await admin.query("SELECT inputs FROM audit_log WHERE action = 'budgets.changed'")).rows[0].inputs;
     expect(a.to.llmTotalMonthUsd).toBe(200);
   });

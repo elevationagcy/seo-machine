@@ -35,13 +35,17 @@ budgets:  # starting values; editable in Settings; every change is audit-logged
   llm_per_client_month_usd: 50
   llm_per_job_usd: 1.5
   dataforseo_total_month_usd: 150
+  dataforseo_per_domain_month_usd: 50   # build prompt 6.2: per-domain caps pause work
   dataforseo_backlinks_enabled: false   # owner decision. NOTE: DataForSEO removed the $100/month Backlinks minimum on 2026-07-01 (dataforseo.com/update/pricing-update-in-dataforseo-apis); it is now pay-as-you-go. See DECISIONS.md D-006.
 
 google:
   service_account_email: TODO(owner)    # created in Google Cloud in Phase 2; the JSON key goes in secrets.env
 
 dataforseo:
-  login: TODO(owner)                    # account email; the API password goes in secrets.env
+  login: TODO(owner)                    # account email; set with install.sh --dataforseo (the API password goes in secrets.env)
+  estimates:                            # used only for the before-posting budget check; the real cost from each response is what's recorded
+    serp_standard_task_usd: 0.006       # VERIFIED dataforseo.com/pricing/serp/google-organic-serp-api (Dec 2026): Standard $0.0006 per 10 results; depth 100 = 10x. AI Overview loading (Mondays) adds $0.0006
+  # Budgets: dataforseo_total_month_usd above, plus $50 per domain per month (Account page)
 
 alerts:
   telegram_chat_id: TODO(owner)         # or TELEGRAM_CHAT_ID in secrets.env via install.sh --alerts (RUNBOOK, Alerts)

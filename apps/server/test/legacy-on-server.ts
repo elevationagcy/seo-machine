@@ -45,6 +45,9 @@ try {
     const [suite, argStr] = run.split(":");
     const args = argStr ? argStr.split(",") : [];
     await svc.resetDb(); await runMigrations(svc.databaseUrl, { appPassword: TEST_APP_PASSWORD });
+    // Parity is measured against v2 as it was, whose score target was 9.0. The owner's 8.0 (D-031)
+    // is a setting, not a code change; with it, v2's scripted mock jobs stop a round earlier.
+    { const a = createDb(svc.databaseUrl, 1); await a.pool.query("UPDATE settings SET data = jsonb_set(data, '{target}', '9') WHERE id = 'runner'"); await a.pool.end(); }
     const r0 = new Redis(svc.redisUrl); await r0.flushall(); r0.disconnect();
     const { pool } = createDb(svc.appUrl, 10);
     const redis = new Redis(svc.redisUrl, { maxRetriesPerRequest: 3 }); redis.on("error", () => {});

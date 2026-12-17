@@ -107,6 +107,12 @@ export function registerAccountRoutes(app: FastifyInstance, d: AccountDeps) {
           <div><label>Monthly total ($)</label><input type="number" name="total" min="0" step="1" value="${b.llmTotalMonthUsd}"></div>
           <div><label>Per client per month ($)</label><input type="number" name="client" min="0" step="1" value="${b.llmPerClientMonthUsd}"></div>
           <div><label>Per job ($)</label><input type="number" name="job" min="0" step="0.05" value="${b.llmPerJobUsd}"></div>
+        </div>
+        <h2 style="margin-top:18px">Data budget (DataForSEO)</h2>
+        <p>This month: <strong>${usd(s.dataTotal)}</strong> of ${usd(b.dataTotalMonthUsd)} ${bar(s.dataTotal, b.dataTotalMonthUsd)}</p>
+        <div class="row">
+          <div><label>Data, monthly total ($)</label><input type="number" name="dataTotal" min="0" step="1" value="${b.dataTotalMonthUsd}"></div>
+          <div><label>Data, per domain per month ($)</label><input type="number" name="dataClient" min="0" step="1" value="${b.dataPerClientMonthUsd}"></div>
         </div><button>Save budgets</button></form></div>`);
 
       const users = await listUsers(sys);
@@ -144,10 +150,11 @@ export function registerAccountRoutes(app: FastifyInstance, d: AccountDeps) {
   });
 
   /* ---- owner: budgets ---- */
-  app.post<{ Body: { total?: string; client?: string; job?: string } }>("/account/budgets", { preHandler: [owner, fresh] }, async (req, reply) => {
+  app.post<{ Body: { total?: string; client?: string; job?: string; dataTotal?: string; dataClient?: string } }>("/account/budgets", { preHandler: [owner, fresh] }, async (req, reply) => {
     const before = await getBudgets(sys);
     const n = (v: unknown, dflt: number, max: number) => { const x = Number(v); return Number.isFinite(x) && x >= 0 && x <= max ? Math.round(x * 100) / 100 : dflt; };
-    const next = { llmTotalMonthUsd: n(req.body?.total, before.llmTotalMonthUsd, 100000), llmPerClientMonthUsd: n(req.body?.client, before.llmPerClientMonthUsd, 100000), llmPerJobUsd: n(req.body?.job, before.llmPerJobUsd, 1000) };
+    const next = { llmTotalMonthUsd: n(req.body?.total, before.llmTotalMonthUsd, 100000), llmPerClientMonthUsd: n(req.body?.client, before.llmPerClientMonthUsd, 100000), llmPerJobUsd: n(req.body?.job, before.llmPerJobUsd, 1000),
+      dataTotalMonthUsd: n(req.body?.dataTotal, before.dataTotalMonthUsd, 100000), dataPerClientMonthUsd: n(req.body?.dataClient, before.dataPerClientMonthUsd, 100000) };
     await setBudgets(sys, next);
     await audit(sys, { ...who(req), action: "budgets.changed", inputs: { from: before, to: next } });
     return reply.redirect("/account?done=budgets");

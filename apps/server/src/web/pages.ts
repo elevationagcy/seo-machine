@@ -37,7 +37,7 @@ nav.tabs a { margin-right:14px; }
 
 export function page(title: string, body: string, opts: { user?: { email: string; role: string } | null; narrow?: boolean } = {}): string {
   const top = opts.user
-    ? `<header class="top"><span class="brand"><a href="/" style="text-decoration:none;color:inherit">SEO Asset Machine</a></span><span class="small muted">${esc(opts.user.email)} (${esc(opts.user.role)}) · <a href="/account">Account</a> · <form method="post" action="/logout" style="display:inline"><button class="secondary" style="margin:0;padding:3px 10px">Sign out</button></form></span></header>`
+    ? `<header class="top"><span class="brand"><a href="/" style="text-decoration:none;color:inherit">SEO Asset Machine</a></span><span class="small muted">${esc(opts.user.email)} (${esc(opts.user.role)}) · <a href="/data">Data</a> · <a href="/account">Account</a> · <form method="post" action="/logout" style="display:inline"><button class="secondary" style="margin:0;padding:3px 10px">Sign out</button></form></span></header>`
     : "";
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${esc(title)} · SEO Asset Machine</title><style>${CSS}</style></head><body>${top}<main class="${opts.narrow ? "narrow" : "wrap"}">${body}</main></body></html>`;
 }

@@ -246,3 +246,185 @@ export const backups = pgTable("backups", {
   localPath: text("local_path"),
   error: text("error"),
 });
+
+/* ------------------------------------------------------------------ Phase 2: measurement */
+
+/**
+ * One row per client domain: where its data lives and how it is measured. Seeded from
+ * config/owner.yaml on migrate (only for fields not yet set); the owner edits it on the Data page.
+ */
+export const domains = pgTable("domains", {
+  clientId: text("client_id").primaryKey().references(() => clients.id, { onDelete: "cascade" }),
+  domain: text("domain").notNull(),
+  gscProperty: text("gsc_property"),        // sc-domain:example.com or https://example.com/
+  ga4PropertyId: text("ga4_property_id"),   // numeric id
+  sitemapUrl: text("sitemap_url"),          // null = discover from robots.txt, then /sitemap.xml
+  locationCode: integer("location_code"),   // DataForSEO location code
+  languageCode: text("language_code").notNull().default("en"),
+  device: text("device").notNull().default("mobile"),
+  authorityTier: text("authority_tier"),
+  ymyl: boolean("ymyl").notNull().default(false),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/** Search Console performance, page x query x device per day. Kept forever. */
+export const gscDaily = pgTable("gsc_daily", {
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  date: text("date").notNull(),
+  page: text("page").notNull(),
+  query: text("query").notNull(),
+  device: text("device").notNull(),
+  clicks: integer("clicks").notNull(),
+  impressions: integer("impressions").notNull(),
+  ctr: numeric("ctr", { precision: 10, scale: 6 }).notNull(),
+  position: numeric("position", { precision: 10, scale: 3 }).notNull(),
+}, (t) => ({ pk: uniqueIndex("gsc_daily_pk").on(t.clientId, t.date, t.page, t.query, t.device), byQuery: index("gsc_daily_query_idx").on(t.clientId, t.query) }));
+
+/** Site totals per day (includes anonymized queries, which page x query rows leave out). */
+export const gscTotals = pgTable("gsc_totals", {
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  date: text("date").notNull(),
+  clicks: integer("clicks").notNull(),
+  impressions: integer("impressions").notNull(),
+  ctr: numeric("ctr", { precision: 10, scale: 6 }).notNull(),
+  position: numeric("position", { precision: 10, scale: 3 }).notNull(),
+}, (t) => ({ pk: uniqueIndex("gsc_totals_pk").on(t.clientId, t.date) }));
+
+/** URLs we track for indexation: from the sitemap, or published by the machine. */
+export const trackedUrls = pgTable("tracked_urls", {
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  url: text("url").notNull(),
+  source: text("source").notNull(), // sitemap | published | manual
+  lastmod: text("lastmod"),
+  firstSeenAt: ts("first_seen_at").notNull().defaultNow(),
+  publishedAt: ts("published_at"),
+  inSitemap: boolean("in_sitemap").notNull().default(true),
+  lastInspectedAt: ts("last_inspected_at"),
+  coverageState: text("coverage_state"),
+  verdict: text("verdict"),
+}, (t) => ({ pk: uniqueIndex("tracked_urls_pk").on(t.clientId, t.url) }));
+
+/** Every URL Inspection result. */
+export const urlInspections = pgTable("url_inspections", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  url: text("url").notNull(),
+  inspectedAt: ts("inspected_at").notNull().defaultNow(),
+  coverageState: text("coverage_state"),
+  verdict: text("verdict"),
+  indexingState: text("indexing_state"),
+  robotsTxtState: text("robots_txt_state"),
+  pageFetchState: text("page_fetch_state"),
+  lastCrawlTime: text("last_crawl_time"),
+  googleCanonical: text("google_canonical"),
+  userCanonical: text("user_canonical"),
+  raw: jsonb("raw"),
+}, (t) => ({ byUrl: index("url_inspections_url_idx").on(t.clientId, t.url, t.inspectedAt) }));
+
+/** URL Inspection calls used per property per day (Google's quota is per property). */
+export const inspectionQuota = pgTable("inspection_quota", {
+  property: text("property").notNull(),
+  day: text("day").notNull(),           // Pacific date, when Google's daily quotas reset
+  used: integer("used").notNull().default(0),
+  usedNew: integer("used_new").notNull().default(0),
+}, (t) => ({ pk: uniqueIndex("inspection_quota_pk").on(t.property, t.day) }));
+
+/** GA4 per day x landing page x channel x key event. */
+export const ga4Daily = pgTable("ga4_daily", {
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  date: text("date").notNull(),
+  landingPage: text("landing_page").notNull(),
+  channelGroup: text("channel_group").notNull(),
+  eventName: text("event_name").notNull(),
+  keyEvents: numeric("key_events", { precision: 14, scale: 2 }).notNull(),
+  sessions: integer("sessions").notNull().default(0),
+}, (t) => ({ pk: uniqueIndex("ga4_daily_pk").on(t.clientId, t.date, t.landingPage, t.channelGroup, t.eventName) }));
+
+/** PageSpeed Insights results (field Core Web Vitals and lab scores). */
+export const pagespeed = pgTable("pagespeed", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  url: text("url").notNull(),
+  strategy: text("strategy").notNull(),
+  measuredAt: ts("measured_at").notNull().defaultNow(),
+  lcpMs: integer("lcp_ms"), inpMs: integer("inp_ms"), cls: numeric("cls", { precision: 8, scale: 3 }),
+  fieldCategory: text("field_category"),  // FAST | AVERAGE | SLOW, from real users (CrUX), when Google has enough data
+  perfScore: integer("perf_score"),
+  raw: jsonb("raw"),
+}, (t) => ({ byUrl: index("pagespeed_url_idx").on(t.clientId, t.url, t.measuredAt) }));
+
+/** Keywords whose rank is checked (provisional list in Phase 2: top GSC queries + profile keywords). */
+export const rankKeywords = pgTable("rank_keywords", {
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  keyword: text("keyword").notNull(),
+  source: text("source").notNull(), // gsc | profile | target
+  addedAt: ts("added_at").notNull().defaultNow(),
+  active: boolean("active").notNull().default(true),
+}, (t) => ({ pk: uniqueIndex("rank_keywords_pk").on(t.clientId, t.keyword) }));
+
+/** Rank checks (DataForSEO Google organic SERP). */
+export const rankChecks = pgTable("rank_checks", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  keyword: text("keyword").notNull(),
+  checkedAt: ts("checked_at").notNull().defaultNow(),
+  day: text("day").notNull(),
+  locationCode: integer("location_code").notNull(),
+  device: text("device").notNull(),
+  rankGroup: integer("rank_group"),     // null = not in the results checked
+  rankAbsolute: integer("rank_absolute"),
+  url: text("url"),
+  localPack: boolean("local_pack").notNull().default(false),
+  inLocalPack: boolean("in_local_pack").notNull().default(false),
+  aiOverview: boolean("ai_overview").notNull().default(false),
+  top: jsonb("top"),                    // the top 10 domains/urls, for SERP briefs later
+  costUsd: numeric("cost_usd", { precision: 12, scale: 6 }).notNull().default("0"),
+}, (t) => ({ byKw: index("rank_checks_kw_idx").on(t.clientId, t.keyword, t.checkedAt), uniqDay: uniqueIndex("rank_checks_day_uq").on(t.clientId, t.keyword, t.day, t.device) }));
+
+/** DataForSEO tasks waiting in the Standard queue. */
+export const dfsTasks = pgTable("dfs_tasks", {
+  taskId: text("task_id").primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  keyword: text("keyword"),
+  day: text("day").notNull(),
+  device: text("device").notNull(),
+  locationCode: integer("location_code").notNull(),
+  postedAt: ts("posted_at").notNull().defaultNow(),
+  costUsd: numeric("cost_usd", { precision: 12, scale: 6 }).notNull().default("0"),
+  status: text("status").notNull().default("posted"), // posted | done | error
+  error: text("error"),
+});
+
+/** Spend on paid data APIs (DataForSEO), for the data budget. */
+export const dataCosts = pgTable("data_costs", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  provider: text("provider").notNull(),
+  clientId: text("client_id"),
+  endpoint: text("endpoint").notNull(),
+  costUsd: numeric("cost_usd", { precision: 12, scale: 6 }).notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (t) => ({ byTime: index("data_costs_time_idx").on(t.createdAt) }));
+
+/** Each connector's state per client: last sync, last error, enabled. */
+export const connectors = pgTable("connectors", {
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(), // gsc | inspection | ga4 | pagespeed | ranks | sitemap
+  status: text("status").notNull().default("not_set_up"), // not_set_up | ok | error | paused
+  lastSyncAt: ts("last_sync_at"),
+  lastOkAt: ts("last_ok_at"),
+  lastError: text("last_error"),
+  detail: jsonb("detail"),
+}, (t) => ({ pk: uniqueIndex("connectors_pk").on(t.clientId, t.kind) }));
+
+/** Baseline snapshots (taken before a domain's first publish; provisional in Phase 2). */
+export const baselines = pgTable("baselines", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(), // provisional | final
+  status: text("status").notNull(), // collecting | complete | failed
+  startedAt: ts("started_at").notNull().defaultNow(),
+  completedAt: ts("completed_at"),
+  missing: jsonb("missing").notNull().default([]),
+  summary: jsonb("summary"),
+}, (t) => ({ byClient: index("baselines_client_idx").on(t.clientId, t.startedAt) }));

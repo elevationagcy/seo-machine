@@ -200,3 +200,67 @@ Reading:
 The target (keep 9.0, or a lower equivalent such as 8.0) is the owner's decision; see below.
 
 **Decision (owner, 17 Dec 2026): target lowered to 8.0.** Migration 0004 moves a target still at 9.0 to 8.0 and writes an audit entry; a value the owner sets later on the Run screen is kept. New databases start at 8.0. The rubric is unchanged. Owner also approved Phase 1b and the start of Phase 2.
+
+## Phase 2: measurement
+
+### D-032 One agency service account, read-only scopes, plain fetch
+Google access uses one service account for the agency (OAuth 2.0 JWT bearer flow, `developers.google.com/identity/protocols/oauth2/service-account`), signed with `node:crypto`; no Google SDK. Each client adds its email on its own Search Console property (**Full**, because Restricted users get fetch-only URL Inspection: `support.google.com/webmasters/answer/7687615`) and GA4 property (**Viewer**). So there are no shared logins (guardrail 7). Scopes are `webmasters.readonly` and `analytics.readonly` only; nothing in Phase 2 can change a property, a site or Google's index. The Indexing API is not used. The key file is installed by `install.sh --google` at `/opt/seo/secrets/google-sa.json` (uid 1000, mode 400; folder 711) and mounted read-only. Like other server secrets it lives on disk and not in the database, because it is the agency's own credential, not a client's.
+
+### D-033 Search Console: backfill once, keep forever, totals kept separately
+- **Backfill.** The first sync fetches 16 months (everything Search Console keeps). Each day after that, the last 5 days are fetched again, because recent data is still being finalized.
+- **Two sets of rows.** Page × query × device rows go in `gsc_daily`, and site totals (dimension `date` only) go in `gsc_totals`. Google says grouping by page or query can drop data, so accurate totals come only without those dimensions (`developers.google.com/webmaster-tools/v1/how-tos/all-your-data`).
+- **Data lag.** Data typically lags 2–3 days, and the Data page says so.
+
+### D-034 URL Inspection budgeter
+Google's limit is 2,000 calls/day and 600/minute **per property** (`developers.google.com/webmaster-tools/limits`).
+- **One shared count.** The count is kept in `inspection_quota` per property per Pacific day. It is reserved atomically (row lock), so restarts, parallel runs and two clients on one property can never overspend.
+- **Order.** URLs the machine published or first saw in the last 30 days, and not yet indexed, go first; then never-inspected URLs; then the oldest inspection.
+- **Frequency.** A URL is inspected at most daily, and an indexed older URL at most weekly.
+- **Pace.** About 500 calls/minute.
+- **Stops.** A 429/403/401 stops the run for the day.
+- **What counts as indexed.** Only `verdict` (PASS/FAIL/NEUTRAL) decides this. `coverageState` is free display text, not an enum.
+- **Test.** Covered against a simulated 2,000-call cap.
+
+### D-035 GA4: key events, two reports
+Report 1: `sessions` and `keyEvents` by date × `landingPage` × `sessionDefaultChannelGroup`. Report 2: `keyEvents` by the same plus `eventName`, filtered to keyEvents > 0, which names the key events (form submit, click-to-call).
+- **Why two.** No per-event `keyEvents:<name>` metric is documented, so per-event counts come from report 2.
+- **Deprecated names.** `conversions` is deprecated (renamed `keyEvents`, changelog 2024-05-06).
+- **History.** The first sync takes 14 months; after that, the last 3 days are fetched again each day.
+
+### D-036 PageSpeed weekly; lab score always stored
+- **Schedule.** Mondays: the home page plus the 9 pages with the most Search Console clicks, using the domain's device (mobile by default). An API key is recommended for automated use.
+- **Field data.** Google says it plans to stop including CrUX field data in this API. So the lab performance score is always stored, field Core Web Vitals are a bonus, and metric keys are read defensively.
+- **Later.** If field data disappears, the CrUX API is the replacement (not built yet).
+
+### D-037 DataForSEO ranks: Standard queue, depth 100, AI Overview weekly
+- **Prices.** Standard queue is $0.0006 per 10 results, so depth 100 is $0.006 per keyword check. `load_async_ai_overview` adds one base price (`dataforseo.com/pricing/serp/google-organic-serp-api`, Dec 2026).
+- **Cadence.** Ranks are checked daily. AI Overview content is loaded on Mondays only. AI Overview presence comes from `item_types`.
+- **Cost.** The provisional list is the top 50 Search Console queries (90 days) plus the client's own keywords. For one domain that is about $10–12/month, under the $50/domain cap.
+- **Collection.** Results are collected every 15 minutes via `tasks_ready` (free).
+- **Errors.** HTTP is 200 even on errors, so `status_code` decides.
+- **Budget checks.** Each response's `cost` is recorded in `data_costs`. Before posting, the check uses the estimate in owner.yaml. When the next task wouldn't fit, the rest are left, and the connector shows "Paused (budget)" with no failure alert.
+- **Not used.** Search volume ($0.09/task) and keyword difficulty endpoints are implemented but not scheduled; Phase 3 keyword research will call them. Backlinks stays off (D-006).
+
+### D-038 Data budget
+`budgets.dataTotalMonthUsd` ($150) and `dataPerClientMonthUsd` ($50) sit beside the AI budgets. They are editable on the Account page (fresh 2FA, audited) and are added to existing budget settings by migrate without touching the AI values.
+
+### D-039 Baseline
+A **provisional** baseline can be taken from the Data page now. The **final** one is taken right before a domain's first publish (Phase 4).
+- **Fails at once.** It fails immediately, listing what's missing, if the Google key, the Search Console property, the GA4 property, DataForSEO or the rank location isn't set up. It never records a partial picture as complete.
+- **Collection.** It is collected over several passes, because rank results arrive from the queue and sites over 2,000 URLs need more than a day of inspections. It gives up after 7 days, listing what didn't finish.
+- **Frozen snapshot.** The frozen numbers: 90-day Search Console totals plus top pages and queries; index status of sitemap URLs; ranks; Core Web Vitals; GA4 key events and top landing pages. The raw rows stay forever.
+
+### D-040 Safe fetcher
+Sitemaps and robots.txt (and, later, live verification and competitor pages) go through one fetcher.
+- **Allowed targets.** Only http(s) to public host names.
+- **Address checks.** Every resolved address is checked at connect time, which closes the DNS-rebinding gap, and every redirect is re-checked. Private, loopback, link-local, CGNAT, reserved and IPv4-mapped IPv6 addresses are refused, as are single-label names (docker service names).
+- **robots.txt.** It is honoured per RFC 9309.
+- **Limits.** 1 request/second per host, size and time limits, and at most 5 redirects.
+
+### D-041 Acceptance on one domain
+The build prompt's Phase 2 acceptance names three domains. Porssa USA and Consult Pros are dormant (D-018), so acceptance runs on monetizebrands.com. Dormant clients are skipped by every data task. Their baselines are taken when the owner activates them, which is also before their first publish.
+
+### D-042 Newer local edits survive an older poll answer
+**The bug.** Found by the parity run. The page polls `/api/state` every few seconds. A poll that left before a save (or while it was in flight) answered with the document as it was before the save, and overwrote the newer copy on screen. In the run, an asset's assignee vanished right after it was typed. It was rare and timing-dependent, but real for people too.
+
+**The fix.** The shim now records each local write. It ignores a polled copy of a document written locally after that poll started, or still being written; full reloads keep those copies. A failed write forces the next poll to reload everything from the server. The parity harness also runs at v2's 9.0 target, because v2's scripted mock jobs assume it (D-031 is a setting, not a code change).

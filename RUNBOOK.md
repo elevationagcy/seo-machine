@@ -2,7 +2,7 @@
 
 How to operate the SEO Asset Machine. Written for the owner. Each phase adds sections; nothing here assumes engineering experience.
 
-**Phase 0, 1a and 1b sections are below.** Dashboard, adding clients and sites, resuming a domain and offboarding are added in later phases, as each becomes real.
+**Phase 0, 1a, 1b and 2 sections are below.** Dashboard, adding clients and sites, resuming a domain and offboarding are added in later phases, as each becomes real.
 
 ---
 
@@ -64,7 +64,7 @@ scp ~/Downloads/seo-machine.zip root@186.242.209.46:/root/ && ssh -t root@186.24
 - It asks for the **server password** twice (once to copy the file, once to log in).
 - **First time only:** it shows a **master key** once. Write it down or print it and keep it offline, then type `SAVED`. Without it, backups can't be restored.
 - It asks for your **OpenRouter key** (hidden as you type, which is normal), unless one is already saved.
-- **First time only:** it offers to set up alerts, the backup bucket and monitoring. Answer `n` to skip any of them; each can be done later (sections below).
+- **First time only:** it offers to set up alerts, the backup bucket, monitoring, Google and DataForSEO. Answer `n` to skip any of them; each can be done later (sections below). At the end it lists what's still not set up, with the command for each.
 - If no owner account exists yet, it asks you to **choose your password** for seo.monetizebrands.com (12+ characters).
 - Everything else is automatic and takes about 5 minutes the first time. It ends with "Done." Open https://seo.monetizebrands.com, sign in, and scan the QR code with an authenticator app (section "Signing in").
 
@@ -257,3 +257,107 @@ Paste the report it prints into the build chat.
 ## Audit log
 
 The Account page has an Audit log link (owner only). Every sign-in, change, job, alert and backup is recorded there. Nothing in it can be edited or deleted, not even by the database owner.
+
+---
+
+## Phase 2: measurement setup
+
+This connects the machine to Google Search Console, Google Analytics (GA4), PageSpeed and DataForSEO, so it can measure what each page does. Do it once, in this order. It takes about 45 minutes. Do the Google Cloud and Search Console steps signed in to the Google account that owns monetizebrands.com in Search Console and GA4.
+
+Nothing here is pasted into a chat. Keys go only into the server's Terminal, where they're hidden as you type.
+
+### 1. Google Cloud: a project, three APIs and a service account
+A service account is a "robot" Google user that the machine signs in as. It only sees what you share with it in steps 3 and 4.
+
+1. Go to https://console.cloud.google.com. If asked, accept the terms.
+2. At the top left, click the project picker (next to "Google Cloud"), then **New project**. Name it `seo-machine` and click **Create**. Make sure the picker now shows `seo-machine`.
+3. Turn on the three APIs. Open the menu (☰) > **APIs & Services** > **Library**. For each of these, search the name, click it, and click **Enable**:
+   - **Google Search Console API**
+   - **Google Analytics Data API**
+   - **PageSpeed Insights API**
+4. Create the service account. Menu > **IAM & Admin** > **Service accounts** > **+ Create service account**.
+   - Name: `seo-machine`. Click **Create and continue**.
+   - "Grant this service account access to project": leave empty (no roles are needed). Click **Continue**, then **Done**.
+5. Create its key. Click the new service account in the list > **Keys** tab > **Add key** > **Create new key** > **JSON** > **Create**. A `.json` file downloads to your Mac's Downloads folder. Treat it like a password: don't email it, don't put it in a chat or a shared drive.
+   - If Google says **"Service account key creation is disabled"**, your Google Workspace has a security policy turned on. See Troubleshooting below.
+6. Copy the key to the server and install it. In Terminal on your Mac, with the real file name in place of `<file>` (type `~/Downloads/` and press Tab to see it):
+
+   ```bash
+   scp ~/Downloads/<file>.json root@186.242.209.46:/root/
+   ssh -t root@186.242.209.46 'bash /opt/seo/seo-machine/deploy/install.sh --google /root/<file>.json'
+   ```
+
+   - It checks the file, saves its own copy, and prints the **service-account email** (it looks like `seo-machine@seo-machine-123456.iam.gserviceaccount.com`). Copy that email: you need it in steps 3 and 4. It isn't a secret.
+   - It asks whether to delete the uploaded copy in `/root`. Answer `y`.
+   - It then asks for a **PageSpeed API key** (step 2 below). If you don't have it yet, press Enter; you can run the same command again later (the list at the end shows how).
+   - Then delete the file from your Mac's Downloads folder too (and empty the Trash). The server keeps its copy.
+
+### 2. A PageSpeed API key (recommended)
+Without it, the weekly speed checks share Google's public limit and can fail.
+1. In Google Cloud (project `seo-machine`): menu > **APIs & Services** > **Credentials** > **+ Create credentials** > **API key**. Copy the key it shows.
+2. Click **Edit API key** (or the key's name). Under **API restrictions**, choose **Restrict key**, tick **PageSpeed Insights API** only, and click **Save**.
+3. On the server, paste it when `install.sh --google` asks for it (hidden as you type). To add it later: `ssh -t root@186.242.209.46 'bash /opt/seo/seo-machine/deploy/install.sh --google /opt/seo/secrets/google-sa.json'` (this re-uses the key that's already installed and just asks for the PageSpeed key).
+
+### 3. Search Console: share the site with the service account
+1. Go to https://search.google.com/search-console and pick the monetizebrands.com property.
+2. **Settings** (bottom left) > **Users and permissions** > **Add user**.
+3. Paste the service-account email. Permission: **Full**. Click **Add**.
+   - Full is recommended: the URL Inspection checks (is each page indexed?) need it for complete results. With Restricted, inspection results are limited.
+4. Note which kind of property it is. You'll type it on the Data page (step 6):
+   - The property picker shows just `monetizebrands.com` (a **Domain** property): enter `sc-domain:monetizebrands.com`
+   - It shows `https://monetizebrands.com/` (a **URL-prefix** property): enter `https://monetizebrands.com/`, exactly, with the slash at the end.
+
+### 4. Google Analytics (GA4): share the property and mark key events
+1. Go to https://analytics.google.com and pick the monetizebrands.com property.
+2. **Admin** (gear icon, bottom left) > under Property, **Property access management** > the blue **+** (top right) > **Add users**.
+3. Paste the service-account email, untick "Notify new users by email", choose the role **Viewer**, and click **Add**.
+4. Find the **Property ID**: Admin > **Property details**. It's a number such as `412345678` (top right). Note it for step 6. (Not the "G-..." measurement ID.)
+5. Mark your **key events** (what counts as a lead): Admin > **Data display** > **Events**. In the list, find:
+   - the **form-submit** event (usually `generate_lead` or `form_submit`),
+   - the **click-to-call** event (for example `click_to_call` or `phone_call`).
+   For each, click the **star** (or the ⋮ menu > **Mark as key event**). Events appear in this list only after they've happened at least once, so submit the form yourself first if it's missing.
+6. **If there's no click-to-call event yet**, it has to be created; a tap on your phone number isn't recorded by default. Two ways:
+   - **Google Tag Manager** (if the site uses it): add a trigger "Click – Just Links" that fires when **Click URL** starts with `tel:`, and a **GA4 Event** tag on that trigger with the event name `click_to_call`. Publish the container.
+   - **GA4 "Create event"**, only if GA4 already records a `click` event when the phone number is tapped (tap it on your phone, then check Reports > **Realtime**): Admin > Events > **Create event** > **Create**, name `click_to_call`, conditions `event_name` equals `click` and `link_url` contains `tel:`.
+   If neither fits, ask the build chat. Then mark `click_to_call` as a key event once it shows in the list (it can take a day).
+
+### 5. DataForSEO (rank tracking and AI Overview checks)
+1. Sign up at https://dataforseo.com and confirm your email.
+2. Add prepaid credit (Billing / Payments in the dashboard). The machine's data budget is **$150 a month in total and $50 per domain** by default, and it stops making data calls at those limits. Rank tracking for one domain costs roughly **$10–25 a month**, so a first top-up of about $50 lasts a while.
+3. In the dashboard, open **API Access**. Your **API login** is your account email, and the **API password** is shown there. It is *not* the password you sign in with.
+4. On the server:
+
+   ```bash
+   ssh -t root@186.242.209.46 'bash /opt/seo/seo-machine/deploy/install.sh --dataforseo'
+   ```
+
+   Type the login (your email), then paste the API password (hidden as you type). Press Enter at either question to keep what's already saved.
+
+### 6. Turn it on in the machine
+1. Open https://seo.monetizebrands.com/data and sign in (or use the **Data** link at the top of any page).
+2. Enter the **Search Console property** from step 3 (`sc-domain:monetizebrands.com` or `https://monetizebrands.com/`) and the **GA4 property ID** from step 4 (just the number). Leave the sitemap empty (it's found automatically) and the device on Mobile. Press **Save setup**.
+3. Under **Rank location**, keep `Los Angeles,California` in the box and press **Look up**. Pick "Los Angeles,California,United States" and press **Use this location**.
+4. In the **Connections** table, press **Test connection** on each row: Search Console, Index status, Sitemap, GA4, PageSpeed and Rank tracking. Each should say "Connected" or list what it found. If one fails, see Troubleshooting below.
+5. Press **Take baseline**. This records where every page stands today, so later changes can be measured against it. It fills in over the next minutes (rank results arrive from DataForSEO's queue); refresh the page to watch. If anything above is missing, it says exactly what.
+6. Optional: **Sync now** runs the daily data pull straight away instead of waiting for 5 a.m.
+
+Spending limits for DataForSEO ($150 a month in total, $50 per domain) are on the **Account** page under "Data budget". When a limit would be passed, rank checks pause (the Data page shows "Paused (budget)"); nothing fails.
+
+### What runs when (Los Angeles time)
+| What | When |
+|---|---|
+| Sitemap check, Search Console and GA4 data | Every day, about 5:00–6:00 a.m. |
+| URL Inspection (is each page indexed?) | Every day, at most 2,000 pages per property per day (Google's limit). New pages go first. |
+| Rank checks (DataForSEO) | Sent every day at about 5 a.m.; results are collected every 15 minutes. |
+| PageSpeed (speed and Core Web Vitals) | Weekly, on Mondays |
+| AI Overview check | Weekly, on Mondays (part of that day's rank checks) |
+
+Search Console and GA4 data are always a few days behind; that's how Google reports it, not a fault.
+
+### Troubleshooting
+- **"Service account key creation is disabled"** (step 1.5): your Google Workspace blocks key files by default. Someone with Organization Policy Administrator access (you, as the Workspace admin, may first need to give yourself that role under IAM & Admin > IAM at the organization level) opens IAM & Admin > **Organization Policies**, finds **Disable service account key creation**, and turns it off for the `seo-machine` project only (Manage policy > Override parent's policy > Not enforced). Then create the key again. Or ask the build chat.
+- **403 / "permission denied" from Google** on Test connection: the service-account email isn't added on that property. Repeat step 3 (Search Console) or step 4 (GA4) for the exact property you entered, and check the Search Console property is typed as described in step 3.4.
+- **"API has not been used in project … or it is disabled"**: one of the three APIs in step 1.3 isn't enabled in the `seo-machine` project. Enable it, wait five minutes, and test again.
+- **DataForSEO error 40100**: wrong login or API password. Check the API Access page and run `install.sh --dataforseo` again.
+- **DataForSEO error 40200 or 40210**: the balance is used up. Top up in the DataForSEO dashboard; checks resume on their own.
+- **Lost or leaked key file**: in Google Cloud, Service accounts > `seo-machine` > Keys, delete the old key, create a new one (step 1.5) and install it with step 1.6. The old one stops working at once.

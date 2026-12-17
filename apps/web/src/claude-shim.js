@@ -35,7 +35,7 @@
     if (!f || document.getElementById("acctLinks")) return;
     const span = document.createElement("span");
     span.id = "acctLinks";
-    span.innerHTML = '<a href="/account">Account</a> · <form method="post" action="/logout" style="display:inline"><button type="submit" style="background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Sign out</button></form>';
+    span.innerHTML = '<a href="/data">Data</a> · <a href="/account">Account</a> · <form method="post" action="/logout" style="display:inline"><button type="submit" style="background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Sign out</button></form>';
     f.appendChild(span);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addAccountLinks); else addAccountLinks();
@@ -44,6 +44,10 @@
   function emitCol(col) { const s = snapshot(col); handlers[col].forEach((h) => { try { h(s); } catch (e) { console.error(e); } }); }
 
   let again = false;
+  // Local writes per document: a poll answer that started before a write (or while it is in flight)
+  // carries the document as it was before it, so it must not overwrite the newer local copy.
+  const writes = new Map(); // "col/id" -> { at, inFlight }
+  const stale = (col, id, startedAt) => { const w = writes.get(col + "/" + id); return !!w && (w.inFlight || w.at >= startedAt); };
   async function poll() {
     if (polling) { again = true; return; } // a poll asked for during another runs right after it
     polling = true;
@@ -54,9 +58,12 @@
       st.__startedAt = startedAt;
       failures = 0;
       const changed = new Set();
-      if (st.full) COLS.forEach((c) => { mirror[c] = new Map(); changed.add(c); });
-      for (const c of COLS) for (const d of (st.docs && st.docs[c]) || []) { mirror[c].set(d.id, d.data); changed.add(c); }
-      for (const d of st.deleted || []) if (mirror[d.collection] && mirror[d.collection].delete(d.id)) changed.add(d.collection);
+      if (st.full) COLS.forEach((c) => {
+        const keep = new Map([...mirror[c]].filter(([id]) => stale(c, id, startedAt))); // newer local copies survive a full reload
+        mirror[c] = keep; changed.add(c);
+      });
+      for (const c of COLS) for (const d of (st.docs && st.docs[c]) || []) { if (stale(c, d.id, startedAt)) continue; mirror[c].set(d.id, d.data); changed.add(c); }
+      for (const d of st.deleted || []) if (mirror[d.collection] && !stale(d.collection, d.id, startedAt) && mirror[d.collection].delete(d.id)) changed.add(d.collection);
       since = st.serverTime;
       changed.forEach(emitCol);
       lastState = st;
@@ -73,6 +80,14 @@
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
 
+  async function write(col, id, send, apply) {
+    const key = col + "/" + id;
+    writes.set(key, { at: Date.now(), inFlight: true });
+    try { await send(); apply(); }
+    catch (e) { since = null; throw e; } // a failed write: the next poll reloads everything from the server
+    finally { writes.set(key, { at: Date.now(), inFlight: false }); setTimeout(poll, 300); }
+  }
+
   const db = {
     collection(col) {
       return {
@@ -84,8 +99,8 @@
         doc(id) {
           const path = "/api/docs/" + encodeURIComponent(col) + "/" + encodeURIComponent(id);
           return {
-            set: async (obj) => { await api("PUT", path, obj); mirror[col].set(id, obj); setTimeout(poll, 300); },
-            delete: async () => { await api("DELETE", path); mirror[col].delete(id); setTimeout(poll, 300); },
+            set: (obj) => write(col, id, () => api("PUT", path, obj), () => mirror[col].set(id, obj)),
+            delete: () => write(col, id, () => api("DELETE", path), () => mirror[col].delete(id)),
           };
         },
       };

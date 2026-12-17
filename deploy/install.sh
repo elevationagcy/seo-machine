@@ -6,10 +6,14 @@
 #   bash /opt/seo/seo-machine/deploy/install.sh --alerts      set up Telegram and email alerts
 #   bash /opt/seo/seo-machine/deploy/install.sh --backups     set up the offsite backup bucket
 #   bash /opt/seo/seo-machine/deploy/install.sh --monitoring  set up the Healthchecks.io ping
+#   bash /opt/seo/seo-machine/deploy/install.sh --google /root/<key>.json
+#                                                             connect Google (Search Console, GA4, PageSpeed)
+#   bash /opt/seo/seo-machine/deploy/install.sh --dataforseo  set up DataForSEO (rank tracking)
 #
 # Run as root on the server. Safe to run again: anything already done is left as it is.
 # What you type (keys, passwords) goes only into /opt/seo/secrets.env (mode 600) or into the
-# app's own account database; nothing is shown, logged or sent anywhere else.
+# app's own account database; nothing is shown, logged or sent anywhere else. The Google key
+# file is copied to /opt/seo/secrets/google-sa.json (readable only by the app's container user).
 #
 # It never edits the portal's Caddy block, never restarts Caddy (only a graceful reload, after
 # `caddy validate`), and checks https://portal.monetizebrands.com before and after. If anything
@@ -28,16 +32,25 @@ TEMPLATE=$APP_DIR/deploy/caddy/$SITE.caddy
 IMPORT_LINE="import $SITES_DIR/*.caddy"
 PORTAL_URL=${PORTAL_URL:-https://portal.monetizebrands.com}
 SITE_URL=${SITE_URL:-https://$SITE}
-NEW_KEY=0; DO_ALERTS=0; DO_BACKUPS=0; DO_MONITORING=0
-for arg in "$@"; do
-  case "$arg" in
+KEY_DIR=$SEO_DIR/secrets       # bind-mounted read-only at /run/secrets in api, worker and scheduler
+GOOGLE_KEY=$KEY_DIR/google-sa.json
+APP_UID=1000                   # the containers' "node" user
+NEW_KEY=0; DO_ALERTS=0; DO_BACKUPS=0; DO_MONITORING=0; DO_DATAFORSEO=0; GOOGLE_SRC=""; GOOGLE_FLAG=0
+while [ $# -gt 0 ]; do
+  case "$1" in
     --new-key) NEW_KEY=1 ;;
     --alerts) DO_ALERTS=1 ;;
     --backups) DO_BACKUPS=1 ;;
     --monitoring) DO_MONITORING=1 ;;
+    --dataforseo) DO_DATAFORSEO=1 ;;
+    --google)
+      if [ $# -lt 2 ] || [ -z "$2" ]; then echo "--google needs the key file, e.g. --google /root/my-key.json" >&2; exit 2; fi
+      GOOGLE_SRC=$2; GOOGLE_FLAG=1; shift ;;
+    --google=?*) GOOGLE_SRC=${1#--google=}; GOOGLE_FLAG=1 ;;
     --new-password) echo "The site password now lives in your account: change it on the Account page." >&2; exit 2 ;;
-    *) echo "unknown option: $arg (use --new-key, --alerts, --backups or --monitoring)" >&2; exit 2 ;;
+    *) echo "unknown option: $1 (use --new-key, --alerts, --backups, --monitoring, --google <file> or --dataforseo)" >&2; exit 2 ;;
   esac
+  shift
 done
 
 step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
@@ -47,23 +60,83 @@ die()  { printf '\n\033[1;31m   STOPPED:\033[0m %s\n   Nothing else was changed.
 dc()   { docker compose --project-directory "$APP_DIR" --env-file "$SECRETS" "$@"; }
 portal_code() { curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$PORTAL_URL" || true; }
 has_secret() { grep -qE "^$1=.+" "$SECRETS"; }
+# storable VALUE: false for the few values docker compose's env-file parser can't read back
+# exactly: a trailing backslash, or a backslash right before a quote
+storable() { [[ "$1" != *\\ && "$1" != *"\\'"* ]]; }
+# env_value VALUE: as is if it has only safe characters (every generated value does), otherwise
+# in single quotes, where compose takes $, #, spaces and " literally; a ' inside is written \'
+env_value() {
+  local v=$1 safe='^[A-Za-z0-9_./:@+=,-]+$' q="'"
+  if [[ "$v" =~ $safe ]]; then printf '%s' "$v"; else printf "'%s'" "${v//$q/\\$q}"; fi
+}
 # set_secret NAME VALUE: replace or add one line, keeping the file mode 600
 set_secret() {
+  storable "$2" || die "the value for $1 ends with a backslash or has one before a quote, which the secrets file can't hold"
   local tmp; tmp=$(mktemp "$SEO_DIR/.secrets.XXXXXX")
   grep -v "^$1=" "$SECRETS" > "$tmp" || true
-  printf '%s=%s\n' "$1" "$2" >> "$tmp"
+  printf '%s=%s\n' "$1" "$(env_value "$2")" >> "$tmp"
   chmod 600 "$tmp"; mv "$tmp" "$SECRETS"
 }
 # ask_secret NAME "prompt" [hidden]: Enter keeps the current value / skips
 ask_secret() {
   local v=""
-  if [ "${3:-}" = hidden ]; then read -rsp "   $2: " v || true; echo; else read -rp "   $2: " v || true; fi
+  while :; do
+    if [ "${3:-}" = hidden ]; then read -rsp "   $2: " v || true; echo; else read -rp "   $2: " v || true; fi
+    storable "$v" && break
+    note "that value ends with a backslash or has one before a quote, which can't be stored. Try again, or press Enter to skip."
+  done
   if [ -n "$v" ]; then set_secret "$1" "$v"; fi
 }
 yes_no() { local a=""; read -rp "   $1 (y/N) " a || true; [[ "$a" =~ ^[Yy] ]]; }
+# google_key_email FILE: prints the client_email if FILE is a Google service-account key, else
+# explains why not and fails. It never prints the private key.
+google_key_email() {
+  python3 -I -c '
+import json, os, sys
+path = sys.argv[1]
+def bad(why):
+    print("   the key file " + why, file=sys.stderr)
+    sys.exit(1)
+if not os.path.isfile(path): bad("was not found")
+if os.path.getsize(path) > 65536: bad("is too big to be a service-account key")
+try:
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+except (OSError, UnicodeDecodeError, ValueError):
+    bad("is not valid JSON")
+if not isinstance(d, dict) or d.get("type") != "service_account":
+    bad("is not a service-account key (its \"type\" must be \"service_account\")")
+email = d.get("client_email")
+if not isinstance(email, str) or "@" not in email: bad("has no client_email")
+key = d.get("private_key")
+if not isinstance(key, str) or "PRIVATE KEY-----" not in key: bad("has no private_key")
+print(email)
+' "$1"
+}
+# install_google_key FILE EMAIL: copy into $KEY_DIR, readable only by the containers' user
+install_google_key() {
+  local tmp; tmp=$(mktemp "$KEY_DIR/.google-sa.XXXXXX")
+  cat "$1" > "$tmp"
+  chown "$APP_UID:$APP_UID" "$tmp"; chmod 400 "$tmp"; mv -f "$tmp" "$GOOGLE_KEY"
+  GOOGLE_CHANGED=1
+  ok "Google key saved as $GOOGLE_KEY"
+  echo
+  echo "   Service-account email:  $2"
+  echo "   Add this email in Search Console (Settings > Users and permissions, permission Full) and in"
+  echo "   Google Analytics (Admin > Property access management, role Viewer). RUNBOOK, 'Phase 2: measurement setup'."
+  echo
+  if ! [ "$1" -ef "$GOOGLE_KEY" ] && yes_no "Delete the uploaded copy $1 now? (The server keeps its own copy.)"; then
+    if command -v shred >/dev/null; then shred -u "$1"; else rm -f "$1"; fi
+    ok "uploaded copy deleted"
+  fi
+  if has_secret PAGESPEED_API_KEY; then note "a PageSpeed API key is saved. Paste a new one to replace it, or press Enter to keep it."
+  else note "optional: a PageSpeed API key makes the weekly speed checks reliable (RUNBOOK). Press Enter to skip."; fi
+  ask_secret PAGESPEED_API_KEY "PageSpeed API key (hidden)" hidden
+  if has_secret PAGESPEED_API_KEY; then ok "PageSpeed key saved"; fi
+}
 
 # ---------------------------------------------------------------- 1. checks
-echo "SEO Asset Machine installer, Phase 1b"
+echo "SEO Asset Machine installer, Phase 2"
 step "1/7  Checking the server"
 [ "$(id -u)" = 0 ] || die "run this as root (you are $(id -un))"
 command -v docker >/dev/null || die "Docker is not installed"
@@ -76,6 +149,13 @@ if [ "$(systemctl is-enabled docker 2>/dev/null || true)" != enabled ]; then
   systemctl enable docker >/dev/null 2>&1 && note "Docker set to start at boot"
 fi
 ok "Docker, Compose and Caddy present; Docker starts at boot"
+GOOGLE_EMAIL=""; GOOGLE_CHANGED=0
+if [ "$GOOGLE_FLAG" = 1 ]; then
+  command -v python3 >/dev/null || die "python3 is needed to check the Google key file"
+  [ -f "$GOOGLE_SRC" ] || die "no file at $GOOGLE_SRC. Copy the key to the server first (RUNBOOK, 'Phase 2: measurement setup')."
+  GOOGLE_EMAIL=$(google_key_email "$GOOGLE_SRC") || die "$GOOGLE_SRC is not a Google service-account key file (see the line above)"
+  ok "Google key file checked ($GOOGLE_EMAIL)"
+fi
 PORTAL_BEFORE=$(portal_code)
 case "$PORTAL_BEFORE" in
   200|301|302|303|307|308) ok "portal answers ($PORTAL_BEFORE) before any change" ;;
@@ -113,6 +193,10 @@ if ! has_secret MASTER_KEY; then
   clear 2>/dev/null || true
 fi
 ok "database, queue and master keys in place"
+# The key folder must always exist: compose bind-mounts it read-only into the app containers.
+# Root-owned, mode 711: the container user can open a file whose name it knows, but can't list.
+mkdir -p "$KEY_DIR"; chown root:root "$KEY_DIR"; chmod 711 "$KEY_DIR"
+if [ -f "$GOOGLE_KEY" ]; then chown "$APP_UID:$APP_UID" "$GOOGLE_KEY"; chmod 400 "$GOOGLE_KEY"; fi
 if [ "$NEW_KEY" = 1 ] || ! has_secret OPENROUTER_API_KEY; then
   echo
   echo "   Paste your OpenRouter API key (openrouter.ai > Keys). It is hidden as you type."
@@ -144,10 +228,31 @@ if [ "$DO_MONITORING" = 1 ] || { [ "$FIRST_INSTALL" = 1 ] && yes_no "Set up the 
   ask_secret HEALTHCHECKS_URL "Ping URL from healthchecks.io (https://hc-ping.com/...)"
   ok "monitoring saved"
 fi
+if [ "$GOOGLE_FLAG" = 1 ]; then
+  install_google_key "$GOOGLE_SRC" "$GOOGLE_EMAIL"
+elif [ "$FIRST_INSTALL" = 1 ] && yes_no "Connect Google (Search Console, Analytics, PageSpeed) now? You can do it later with --google."; then
+  echo "   The service-account key file (.json) must already be on this server (RUNBOOK, 'Phase 2: measurement setup')."
+  read -rp "   Path of the key file, e.g. /root/my-key.json (Enter skips): " GOOGLE_SRC || true
+  if [ -n "$GOOGLE_SRC" ]; then
+    if ! command -v python3 >/dev/null; then note "python3 is missing, so the key can't be checked; skipped"
+    elif GOOGLE_EMAIL=$(google_key_email "$GOOGLE_SRC"); then install_google_key "$GOOGLE_SRC" "$GOOGLE_EMAIL"
+    else note "skipped. Fix the file, then run: install.sh --google <file>"; fi
+  fi
+fi
+if [ "$DO_DATAFORSEO" = 1 ] || { [ "$FIRST_INSTALL" = 1 ] && yes_no "Set up DataForSEO (rank tracking) now? You can do it later with --dataforseo."; }; then
+  echo "   Use the API password from the DataForSEO dashboard (API Access), not your account password."
+  echo "   Enter keeps what's already saved."
+  ask_secret DATAFORSEO_LOGIN "DataForSEO login (your account email)"
+  ask_secret DATAFORSEO_PASSWORD "DataForSEO API password (hidden)" hidden
+  if has_secret DATAFORSEO_LOGIN && has_secret DATAFORSEO_PASSWORD; then ok "DataForSEO saved (press Test connection on the Data page)"
+  else note "DataForSEO isn't complete yet. To finish later: install.sh --dataforseo"; fi
+fi
 
 # ---------------------------------------------------------------- 3. containers
 step "3/7  Starting the machine (first time: a few minutes to build)"
+# containers whose settings changed (for example a new key in the secrets file) are recreated here
 dc up -d --build --remove-orphans
+if [ "$GOOGLE_CHANGED" = 1 ]; then dc restart api worker scheduler >/dev/null; note "restarted so the new Google key is read"; fi
 note "waiting for it to answer"
 healthy=0
 for _ in $(seq 1 60); do
@@ -250,6 +355,14 @@ LATER=""
 has_secret TELEGRAM_BOT_TOKEN || has_secret RESEND_API_KEY || has_secret SMTP_URL || LATER="$LATER\n   alerts      bash $APP_DIR/deploy/install.sh --alerts"
 has_secret BACKUP_S3_BUCKET || LATER="$LATER\n   backups     bash $APP_DIR/deploy/install.sh --backups   (until then backups stay on the server only)"
 has_secret HEALTHCHECKS_URL || LATER="$LATER\n   monitoring  bash $APP_DIR/deploy/install.sh --monitoring"
+if [ ! -f "$GOOGLE_KEY" ]; then
+  LATER="$LATER\n   google      bash $APP_DIR/deploy/install.sh --google /root/<key-file>.json   (RUNBOOK, 'Phase 2')"
+elif ! has_secret PAGESPEED_API_KEY; then
+  LATER="$LATER\n   pagespeed   bash $APP_DIR/deploy/install.sh --google $GOOGLE_KEY   (keeps the Google key, asks for the PageSpeed key)"
+fi
+if ! has_secret DATAFORSEO_LOGIN || ! has_secret DATAFORSEO_PASSWORD; then
+  LATER="$LATER\n   dataforseo  bash $APP_DIR/deploy/install.sh --dataforseo"
+fi
 [ -n "$LATER" ] && printf '\nNot set up yet (optional, any time):%b\n' "$LATER"
 printf 'Status any time:  cd %s && docker compose --env-file %s ps\n' "$APP_DIR" "$SECRETS"
 printf 'Restore test:     bash %s/deploy/restore.sh\n' "$APP_DIR"

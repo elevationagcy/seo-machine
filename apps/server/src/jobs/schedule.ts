@@ -7,7 +7,12 @@
  *                                (https://healthchecks.io/docs/http_api/)
  *   backup     daily 03:15       encrypted backup, offsite copy, then old copies pruned
  *   purge      daily 04:00       prompts/outputs older than 90 days, expired sessions
- * Times are in the owner's time zone (America/Los_Angeles).
+ *   data       daily 05:00       per active client: sitemap, Search Console, GA4, URL Inspection
+ *                                (within the 2,000/day quota, new pages first), rank checks posted
+ *   ranks      every 15 minutes  collect finished DataForSEO rank tasks; advance baselines
+ *   speed      Mondays 06:00     PageSpeed / Core Web Vitals
+ * Times are in the owner's time zone (America/Los_Angeles). Data tasks run in the background so
+ * a long inspection run never delays the heartbeat. Dormant clients are skipped.
  */
 import type pg from "pg";
 import type { Config } from "../config.js";
@@ -16,8 +21,76 @@ import type { Alerter } from "../alerts.js";
 import { pruneBackups, runBackup, s3For } from "../backup.js";
 import { purgeExpiredSessions } from "../auth/users.js";
 import { audit } from "../repo/audit.js";
+import { scoped } from "../db/client.js";
+import { clientStatus } from "../clients.js";
+import { dataClients, dataDeps, type DataClients } from "../data/factory.js";
+import { collectRankChecks, postRankChecks, runConnector, syncGa4, syncGsc, syncInspection, syncPagespeed, syncSitemap } from "../data/sync.js";
+import { advanceBaseline, latestBaseline } from "../data/baseline.js";
 
-export interface SchedulerDeps { cfg: Config; sys: pg.Pool; mk: MasterKey; backupUrl: string | null; alerter: Alerter | null; fetchImpl?: typeof fetch; log?: (m: string) => void }
+export interface SchedulerDeps {
+  cfg: Config; sys: pg.Pool; mk: MasterKey; backupUrl: string | null; alerter: Alerter | null; fetchImpl?: typeof fetch; log?: (m: string) => void;
+  /** The raw app-role pool, for per-client scoped connections in data tasks. */
+  raw?: pg.Pool;
+  data?: DataClients;
+}
+
+export type DataTask = "data" | "ranks" | "speed";
+const running = new Map<string, Promise<void>>();
+
+/** Active (not dormant) clients that have a domain. */
+export async function activeClients(d: SchedulerDeps): Promise<string[]> {
+  const r = await d.sys.query("SELECT id FROM clients ORDER BY id");
+  return r.rows.map((x) => x.id as string).filter((id) => clientStatus(d.cfg, id) === "active");
+}
+
+export async function runDataTask(d: SchedulerDeps, task: DataTask, slot: string): Promise<"ran" | "skipped" | "failed"> {
+  if (!(await claim(d.sys, task, slot))) return "skipped";
+  const log = d.log ?? console.log;
+  const clients = d.data ?? dataClients(d.cfg, { fetchImpl: d.fetchImpl });
+  const lines: string[] = []; let failures = 0;
+  try {
+    for (const id of await activeClients(d)) {
+      const q = d.raw ? scoped(d.raw, [id]) : d.sys;
+      const dd = dataDeps(d.cfg, q, d.sys, clients, d.alerter, { log, fetchImpl: d.fetchImpl });
+      const one = async (kind: Parameters<typeof runConnector>[2], fn: () => Promise<any>) => {
+        const r = await runConnector(dd, id, kind, fn);
+        if (!r.ok && !r.notSetUp) failures++;
+        lines.push(`${id}/${kind}: ${r.ok ? "ok" : r.notSetUp ? "not set up" : "error"}`);
+      };
+      if (task === "data") {
+        await one("sitemap", () => syncSitemap(dd, id));
+        await one("gsc", () => syncGsc(dd, id));
+        await one("ga4", () => syncGa4(dd, id));
+        await one("inspection", () => syncInspection(dd, id));
+        await one("ranks", () => postRankChecks(dd, id));
+      } else if (task === "ranks") {
+        const open = Number((await q.query("SELECT count(*)::int AS n FROM dfs_tasks WHERE client_id = $1 AND status = 'posted'", [id])).rows[0].n);
+        if (open) await one("ranks", () => collectRankChecks(dd, id));
+        const b = await latestBaseline(q, id);
+        if (b?.status === "collecting") { const nb = await advanceBaseline(dd, b); lines.push(`${id}/baseline: ${nb.status}`); }
+      } else if (task === "speed") {
+        await one("pagespeed", () => syncPagespeed(dd, id));
+      }
+    }
+    await finish(d.sys, task, slot, failures ? "error" : "ok", lines.join("; ") || "no active clients");
+    if (task !== "ranks" || lines.length) log(`[scheduler] ${task} ${slot}: ${lines.join("; ") || "no active clients"}`);
+    return failures ? "failed" : "ran";
+  } catch (e: any) {
+    await finish(d.sys, task, slot, "error", String(e?.message ?? e)).catch(() => {});
+    log(`[scheduler] ${task} ${slot} failed: ${e?.message ?? e}`);
+    return "failed";
+  }
+}
+
+/** Starts a data task in the background (one at a time per task kind). */
+function startDataTask(d: SchedulerDeps, task: DataTask, slot: string): string {
+  if (running.has(task)) return "busy";
+  const p = runDataTask(d, task, slot).then(() => {}, () => {}).finally(() => running.delete(task));
+  running.set(task, p);
+  return "started";
+}
+/** Tests: wait for background data tasks. */
+export async function settleDataTasks(): Promise<void> { await Promise.all([...running.values()]); }
 
 export function zonedParts(d: Date, tz: string): { date: string; hour: number; minute: number } {
   const f = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -76,5 +149,9 @@ export async function tick(d: SchedulerDeps, now = new Date()): Promise<Record<s
   out.heartbeat = await runTask(d, "heartbeat", `${z.date}T${String(z.hour).padStart(2, "0")}:${String(Math.floor(z.minute / 5) * 5).padStart(2, "0")}`);
   if (z.hour * 60 + z.minute >= 3 * 60 + 15) out.backup = await runTask(d, "backup", z.date);
   if (z.hour * 60 + z.minute >= 4 * 60) out.purge = await runTask(d, "purge", z.date);
+  if (z.hour >= 5) out.data = startDataTask(d, "data", z.date);
+  out.ranks = startDataTask(d, "ranks", `${z.date}T${String(z.hour).padStart(2, "0")}:${String(Math.floor(z.minute / 15) * 15).padStart(2, "0")}`);
+  const weekday = new Date(z.date + "T12:00:00Z").getUTCDay();
+  if (weekday === 1 && z.hour >= 6) out.speed = startDataTask(d, "speed", z.date);
   return out;
 }
