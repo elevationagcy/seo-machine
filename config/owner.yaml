@@ -69,7 +69,7 @@ fleet_cap_per_day: 8   # also limited by the LLM budget (see docs/PHASE-0-REPORT
 clients:
   - id: monetize-brands                 # matches the legacy client id
     domain: monetizebrands.com
-    platform: netlify                   # owner-stated 16 Dec 2026 (D-017). How the site is built and deployed (Git repo? which generator?) is asked before Phase 4.
+    platform: netlify                   # owner-stated 16 Dec 2026 (D-017). Netlify publishing is Phase 6 (build prompt 9.2, Git-based sites only); how the site is built (Git repo? generator?) is asked before Phase 4.
     status: active                      # the first and, for now, only client the machine works on
     authority_tier: TODO(owner)         # new / growing / established
     ymyl: false
