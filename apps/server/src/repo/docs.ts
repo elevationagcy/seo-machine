@@ -175,5 +175,5 @@ export async function getRunnerSettings(pool: pg.Pool): Promise<{ target: number
   const r = await pool.query("SELECT data FROM settings WHERE id = 'runner'");
   const d = r.rows[0]?.data ?? {};
   const target = Number(d.target), maxRounds = Number(d.maxRounds);
-  return { target: target >= 8 && target <= 10 ? target : 9.0, maxRounds: maxRounds >= 1 && maxRounds <= 5 ? Math.round(maxRounds) : 3 };
+  return { target: target >= 8 && target <= 10 ? target : 8.0, maxRounds: maxRounds >= 1 && maxRounds <= 5 ? Math.round(maxRounds) : 3 };
 }

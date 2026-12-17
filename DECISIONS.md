@@ -178,3 +178,25 @@ A separate agent reviewed the Phase 1b code without seeing how it was built. Eac
 - **(Low) Client existence leak.** A job for a client the user can't see now returns "not found" before any dormant or budget check, so other clients' existence and spend aren't revealed.
 - **(Low) Backup password visible in `ps`.** The backup role's password was on `pg_dump`'s command line; it's now passed in the environment.
 - **(Low, reduced) Browser AI endpoint.** It now accepts only a plain prompt string with one of the two v2 openings, so no message lists. Text after the opening is still free-form; spend is capped by the budgets and every call is audited. Fully server-built prompts come when the UI is redesigned.
+
+### D-031 Calibration result, 17 Dec 2026 (owner ran it on the server)
+Reviewer `anthropic/claude-sonnet-5.5` via OpenRouter, reasoning medium. It re-reviewed the 12 legacy assets; cost $0.74 (the estimate of $0.54 was low; the estimate is now $0.065 per asset).
+
+| Measure | Value |
+|---|---|
+| Mean score, v2 | 7.14 |
+| Mean score, new | 6.02 |
+| Mean difference | −1.12 |
+| Mean absolute difference | 1.12 |
+| Largest difference | 1.60 |
+| Correlation | 0.40 |
+
+Reading:
+- **Uniformly stricter.** The new reviewer scored **every** asset lower, by 0.3 to 1.6 points.
+- **Weak correlation, but not meaningful here.** The v2 scores span only 6.7–7.6, and with 12 assets in so narrow a range a low correlation says little about ordering.
+- **The 9.0 target was never reached in v2 either.** No v2 version ever reached 9.0 (highest 7.6; LEGACY-CALIBRATION.md). With the stricter reviewer, practically every job will run all its rounds and keep the best version, so each job costs its maximum, about $0.43.
+- **Rubric unchanged.** Per the build prompt, the rubric isn't changed automatically. The real calibration, scores against Search Console outcomes, is Phase 6.
+
+The target (keep 9.0, or a lower equivalent such as 8.0) is the owner's decision; see below.
+
+**Decision (owner, 17 Dec 2026): target lowered to 8.0.** Migration 0004 moves a target still at 9.0 to 8.0 and writes an audit entry; a value the owner sets later on the Run screen is kept. New databases start at 8.0. The rubric is unchanged. Owner also approved Phase 1b and the start of Phase 2.

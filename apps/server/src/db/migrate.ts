@@ -50,7 +50,7 @@ export async function runMigrations(adminUrl: string, opts: { appPassword?: stri
         await c.query(`GRANT SELECT ON ALL SEQUENCES IN SCHEMA ${schema} TO ${BACKUP_ROLE}`);
       }
       await c.query(`INSERT INTO runner_state (id, state) VALUES ('main', 'idle') ON CONFLICT (id) DO NOTHING`);
-      await c.query(`INSERT INTO settings (id, data) VALUES ('runner', '{"target": 9.0, "maxRounds": 3}'::jsonb) ON CONFLICT (id) DO NOTHING`);
+      await c.query(`INSERT INTO settings (id, data) VALUES ('runner', '{"target": 8.0, "maxRounds": 3}'::jsonb) ON CONFLICT (id) DO NOTHING`);
     } finally { c.release(); }
   } finally {
     await pool.end();

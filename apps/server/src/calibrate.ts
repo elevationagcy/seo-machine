@@ -47,7 +47,7 @@ async function main() {
     const settings = settingsRow ? { ...settingsRow.data, id: "house" } : null;
     const scored = assets.filter((a) => a.final && a.final.markdown && a.history && a.history.length && typeof a.after === "number");
     if (!scored.length) { console.log("No scored assets to compare."); return; }
-    const estPerCall = 0.045; // ~12k tokens in, ~2k out at $2/$10 per million (owner.yaml); shown before spending
+    const estPerCall = 0.065; // measured 17 Dec 2026: $0.74 for 12 reviews (D-031); shown before spending
     console.log(`Calibration for ${clientId}: ${scored.length} assets, one review call each (model ${cfg.llm.models.reviewer}).`);
     console.log(`Estimated cost: about $${(scored.length * estPerCall).toFixed(2)}.`);
     const b = await checkBudget(sys, clientId); if (!b.ok) throw new Error(b.message);

@@ -29,6 +29,13 @@
       "when": 1797484758972,
       "tag": "0003_phase1b_security",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797491153136,
+      "tag": "0004_target_8",
+      "breakpoints": true
     }
   ]
 }

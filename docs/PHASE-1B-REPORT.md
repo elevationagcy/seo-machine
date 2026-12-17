@@ -1,6 +1,6 @@
 # Phase 1b report: hardening
 
-**Date:** 17 December 2026. **Status:** built and tested; waiting for the owner's "approved" before Phase 2. The owner's go-ahead for Phase 1b ("can we build the next phase?", 16 Dec) is recorded as the approval of Phase 1a.
+**Date:** 17 December 2026. **Status:** approved by the owner on 17 Dec 2026 (deployed with install.sh; calibration run, target set to 8.0, D-031). The owner's go-ahead for Phase 1b ("can we build the next phase?", 16 Dec) is recorded as the approval of Phase 1a.
 
 ## 1. In one paragraph
 

@@ -72,6 +72,16 @@ describe("migrations and legacy import", () => {
     expect(rep.ok).toBe(true);
   });
 
+  it("the score target is 8.0 (D-031), and an old 9.0 default is moved to 8.0 with an audit entry", async () => {
+    expect((await pool.query("SELECT data FROM settings WHERE id = 'runner'")).rows[0].data.target).toBe(8);
+    // simulate a database from before the decision: target 9.0, migration 0004 not yet applied
+    await pool.query("UPDATE settings SET data = '{\"target\": 9.0, \"maxRounds\": 3}' WHERE id = 'runner'");
+    await pool.query("DELETE FROM drizzle.__drizzle_migrations WHERE id = (SELECT max(id) FROM drizzle.__drizzle_migrations)");
+    await runMigrations(svc.databaseUrl, { appPassword: TEST_APP_PASSWORD });
+    expect((await pool.query("SELECT data FROM settings WHERE id = 'runner'")).rows[0].data.target).toBe(8);
+    expect((await pool.query("SELECT count(*)::int AS n FROM audit_log WHERE reason LIKE '%D-031%'")).rows[0].n).toBe(1);
+  });
+
   it("migrations are idempotent", async () => {
     await runMigrations(svc.databaseUrl, { appPassword: TEST_APP_PASSWORD });
     expect((await pool.query("SELECT state FROM runner_state")).rows).toEqual([{ state: "idle" }]);
