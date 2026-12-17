@@ -25,6 +25,7 @@ Monetize Brands' SEO production system. It moves the v2 browser tool (Claude art
 | `packages/kernel/` | The nine v2 core files, verbatim, loaded in Node (lint, scoring, prompts, pipeline) |
 | `apps/server/` | API, background worker, database schema and migrations, legacy importer |
 | `apps/web/` | Builds the web UI from the v2 screens (`build.mjs`) |
+| `deploy/install.sh` | One-command install and update on the VPS (see RUNBOOK, "the quick way") |
 | `Dockerfile`, `docker-compose.yml`, `deploy/caddy/` | How it runs on the VPS |
 | `scripts/` | Legacy export conversion and validation, read-only VPS audit, legacy-suite runner, parity table |
 

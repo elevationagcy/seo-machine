@@ -53,9 +53,29 @@ Open https://portal.monetizebrands.com in a browser. You should see the "Client 
 
 ---
 
-## Deploying Phase 1a
+## Deploying Phase 1a: the quick way (recommended)
 
-Do this once, after you approve Phase 1a. It takes about 20 minutes. Everything runs as `root` on the server. Before and after, check the portal (section above).
+One paste into Terminal on your Mac. Put `seo-machine.zip` (from the build chat) in your Downloads folder first.
+
+```bash
+scp ~/Downloads/seo-machine.zip root@186.242.209.46:/root/ && ssh -t root@186.242.209.46 'apt-get install -y -qq unzip >/dev/null && mkdir -p /opt/seo && unzip -oq /root/seo-machine.zip -d /opt/seo && bash /opt/seo/seo-machine/deploy/install.sh'
+```
+
+- It asks for the **server password** twice (once to copy the file, once to log in).
+- Then it asks for your **OpenRouter key**. Paste it; nothing shows as you type, which is normal.
+- Then it asks you to choose a **password for seo.monetizebrands.com**, twice.
+- Everything else is automatic and takes about 5 minutes the first time. It ends with "Done." Open https://seo.monetizebrands.com and sign in as `stepan`.
+
+If anything goes wrong it stops with a red **STOPPED** line and undoes its Caddy change by itself; send that screen to the build chat. It checks the portal before and after and never touches the portal's settings.
+
+**To update later** (new version from the build chat): the same command with the new zip. Your data, key and password are kept.
+**To change the site password:** `ssh -t root@186.242.209.46 'bash /opt/seo/seo-machine/deploy/install.sh --new-password'`.
+
+Then do the reboot test (step 6 below).
+
+## Deploying Phase 1a: the manual steps (reference only)
+
+You don't need these if you used the quick way: `deploy/install.sh` does steps 2 to 5 for you. They're here so every step is visible. It takes about 20 minutes. Everything runs as `root` on the server. Before and after, check the portal (section above).
 
 What it adds: four containers (database, queue, API, worker) under `/opt/seo`, one Caddy site file, and one line in the Caddyfile. It doesn't touch `client-portal`, `portal-review`, Hermes or the portal's Caddy block.
 

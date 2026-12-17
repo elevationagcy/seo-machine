@@ -58,12 +58,14 @@ D-002 resolved (Caddy: one site file, one import line), D-003 amended (one port,
 ## 7. What you need to do
 
 1. **Approve or comment** on Phase 1a.
-2. **GitHub:** in claude.ai, Settings → Connectors, give Claude's GitHub app access to `elevationagcy/seo-machine` so I can push. Until then, deploy from the zip (`RUNBOOK.md` step 1, option B).
-3. **Deploy** following `RUNBOOK.md`, "Deploying Phase 1a" (about 20 minutes). You create the secrets file and the site password yourself over SSH; they never go in a chat. Put a monthly limit on the OpenRouter key on openrouter.ai.
-4. **Still open from Phase 0:**
-   - Alert email, `stepan@` or `sstepan@` (D-010). Needed in Phase 1b.
-   - monetizebrands.com platform.
-   - Porssa and Consult Pros vendor offboarding.
+2. **Deploy with one command** (`RUNBOOK.md`, "Deploying Phase 1a: the quick way"): one paste in your Mac's Terminal, about 5 minutes. You type only the server password, your OpenRouter key and a new site password, all into Terminal, never into a chat. Put a monthly limit on the OpenRouter key on openrouter.ai.
+3. **Reboot test** on the real server (`RUNBOOK.md` step 6).
+
+Settled on 16 Dec 2026:
+- GitHub access is granted and the code is pushed to `elevationagcy/seo-machine`.
+- Alerts go to stepan@monetizebrands.com (D-010).
+- monetizebrands.com runs on Netlify (D-017).
+- Porssa and Consult Pros are dormant until their vendors are offboarded (D-018).
 
 ## 8. Risks and limits in this phase
 

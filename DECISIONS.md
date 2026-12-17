@@ -47,6 +47,8 @@ The prompt plans Hermes for Phase 7, isolated in its own container. It is alread
 ### D-010 Alert email address (flag; owner decision)
 The prompt's `owner.yaml` sends alerts to `stepan@monetizebrands.com`. The owner's saved work email is `sstepan@monetizebrands.com`. One of them is likely a typo. Left as TODO until confirmed.
 
+**Resolved 16 Dec 2026:** the owner chose `stepan@monetizebrands.com`.
+
 ## Phase 1a
 
 ### D-002 (resolved) Caddy: one site file pulled in by one import line
@@ -84,3 +86,14 @@ Jobs, their saved progress (`ctx`) and the queue state live in Postgres. A dispa
 
 ### D-016 Mock mode on the server
 The page's `#mock` marks the jobs it creates as mock. The worker runs them with v2's own MockLLM (`makeMockSample`), and they are never billed or sent to OpenRouter. The v2 mock's test flags (`window.__MOCK_*__`) are sent at Start and shared by mock jobs, like v2's single window. That's how the legacy end-to-end suites run unchanged against the server. `SERVER_MOCK_DELAY_MS` (tests only) slows mock calls so tests can stop or kill a job part-way.
+
+## After Phase 1a delivery
+
+### D-017 monetizebrands.com is hosted on Netlify
+Owner-stated, 16 Dec 2026. It isn't WordPress, so the Phase 4 publishing path for this site isn't the WordPress REST API. It will be either a commit to the site's source repository (if Netlify builds from Git) or a Netlify deploy. Which one depends on how the site is built; that's asked before Phase 4. Nothing in Phases 1b to 3 depends on it. The publish gate (owner 2FA, content hash, signed authorization) applies whatever the path.
+
+### D-018 Consult Pros and Porssa USA are dormant; monetizebrands.com goes first
+Owner decision, 16 Dec 2026. Both stay in `owner.yaml` with `status: dormant`. No data is pulled, no jobs run and nothing is published for them until the owner switches them to `active`. For Porssa that happens after `docs/PORSSA-VENDOR-OFFBOARDING.md`; for Consult Pros, after its vendor offboarding. Phase 1b enforces the flag in code: the worker and data jobs refuse dormant clients. Monetize Brands (monetizebrands.com) is the only active client.
+
+### D-019 One-command install instead of a manual runbook
+Owner request, 16 Dec 2026: the manual deploy steps were too long. `deploy/install.sh` does steps 2 to 5 itself: secrets file with generated passwords, containers, data import, Caddy site with validation and automatic rollback, and before/after portal checks. It's safe to run again. The owner types only two things, and only into the server's terminal: the OpenRouter key and the site password. The manual steps stay in `RUNBOOK.md` as reference.

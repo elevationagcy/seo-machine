@@ -45,7 +45,7 @@ dataforseo:
 
 alerts:
   telegram_chat_id: TODO(owner)         # created in Phase 1b with a bot we set up together
-  email_to: TODO(owner)                 # CONFIRM: the build prompt says stepan@monetizebrands.com, but your saved work email is sstepan@monetizebrands.com. Which one receives alerts?
+  email_to: stepan@monetizebrands.com   # owner-confirmed 16 Dec 2026 (D-010)
 
 backup_bucket:
   provider: TODO(owner)                 # b2 or s3 (recommendation: Backblaze B2, cheapest for small nightly dumps)
@@ -54,7 +54,7 @@ backup_bucket:
 healthchecks_url: TODO(owner)           # free Healthchecks.io check, created in Phase 1b
 
 github:
-  repo: elevationagcy/seo-machine       # owner-stated 14 Dec 2026. Claude's GitHub app still needs access to push (RUNBOOK). The deploy key/token goes in secrets.env
+  repo: elevationagcy/seo-machine       # owner-stated 14 Dec 2026; Claude's GitHub app has access (16 Dec 2026)
 
 llm:   # Phase 1a: request settings for OpenRouter calls (see DECISIONS.md D-013: calibration variables)
   reasoning_effort: medium        # low | medium | high | null (no reasoning). Shares the max_tokens budget.
@@ -69,7 +69,8 @@ fleet_cap_per_day: 8   # also limited by the LLM budget (see docs/PHASE-0-REPORT
 clients:
   - id: monetize-brands                 # matches the legacy client id
     domain: monetizebrands.com
-    platform: TODO(owner)               # NOT WordPress as far as the public page shows (no wp-content/wp-json). What is it built on, and where is it hosted? This decides where the Phase 4 canary goes.
+    platform: netlify                   # owner-stated 16 Dec 2026 (D-017). How the site is built and deployed (Git repo? which generator?) is asked before Phase 4.
+    status: active                      # the first and, for now, only client the machine works on
     authority_tier: TODO(owner)         # new / growing / established
     ymyl: false
     gsc_property: TODO(owner)           # e.g. sc-domain:monetizebrands.com, if a Domain property is verified
@@ -78,6 +79,7 @@ clients:
     device: TODO(owner)                 # desktop or mobile (recommendation: mobile for local service searches)
 
   - id: consult-pros
+    status: dormant                     # owner decision 16 Dec 2026 (D-018): no work until the previous vendor is offboarded and the owner activates it
     domain: consultprosinc.com
     platform: wordpress                 # VERIFIED from the public page: WordPress, WP Rocket, Elementor Pro (popup triggers), likely Yoast or Rank Math (sitemap_index.xml)
     page_builder: elementor             # IMPORTANT for Phase 4: see DECISIONS.md D-007
@@ -90,12 +92,12 @@ clients:
     device: TODO(owner)
 
   - id: porssa-usa
+    status: dormant                     # owner decision 16 Dec 2026 (D-018): activate after docs/PORSSA-VENDOR-OFFBOARDING.md is done
     domain: porssausa.com
     platform: wordpress                 # VERIFIED from the public page: WordPress, Elementor 4.4.3 (generator tag), a WP-Speed-style cache folder, Google Tag Manager; SEO plugin not identifiable
     page_builder: elementor             # IMPORTANT for Phase 4: see DECISIONS.md D-007
     authority_tier: new
     ymyl: false
-    start: asap                         # after docs/PORSSA-VENDOR-OFFBOARDING.md is completed
     vendor_pages: TODO(owner)           # the URLs of the two quartzite collection pages the vendor published, and the date of their sitewide metadata change (for the baseline)
     gsc_property: TODO(owner)
     ga4_property_id: TODO(owner)
