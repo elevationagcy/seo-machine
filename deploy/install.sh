@@ -3,6 +3,7 @@
 #
 #   bash /opt/seo/seo-machine/deploy/install.sh            install, or update after new code
 #   bash /opt/seo/seo-machine/deploy/install.sh --new-password   change the site password
+#   bash /opt/seo/seo-machine/deploy/install.sh --new-key        replace the OpenRouter key
 #
 # Run as root on the server. Safe to run again: anything already done is left as it is.
 # You type only two things, into this terminal: your OpenRouter key and the site password.
@@ -26,8 +27,14 @@ TEMPLATE=$APP_DIR/deploy/caddy/$SITE.caddy
 IMPORT_LINE="import $SITES_DIR/*.caddy"
 PORTAL_URL=${PORTAL_URL:-https://portal.monetizebrands.com}
 SITE_URL=${SITE_URL:-https://$SITE}
-NEW_PASSWORD=0
-[ "${1:-}" = "--new-password" ] && NEW_PASSWORD=1
+NEW_PASSWORD=0; NEW_KEY=0
+for arg in "$@"; do
+  case "$arg" in
+    --new-password) NEW_PASSWORD=1 ;;
+    --new-key) NEW_KEY=1 ;;
+    *) echo "unknown option: $arg (use --new-password and/or --new-key)" >&2; exit 2 ;;
+  esac
+done
 
 step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 ok()   { printf '   ok   %s\n' "$*"; }
@@ -71,7 +78,7 @@ else
   ok "already exists, kept as it is"
 fi
 chmod 600 "$SECRETS"; chown root:root "$SECRETS"
-if ! grep -qE '^OPENROUTER_API_KEY=.+' "$SECRETS"; then
+if [ "$NEW_KEY" = 1 ] || ! grep -qE '^OPENROUTER_API_KEY=.+' "$SECRETS"; then
   echo
   echo "   Paste your OpenRouter API key (openrouter.ai > Keys). It is hidden as you type."
   echo "   Press Enter without typing to skip; the machine then runs, but can't write until you add it."
@@ -90,6 +97,7 @@ if ! grep -qE '^OPENROUTER_API_KEY=.+' "$SECRETS"; then
 fi
 
 # ---------------------------------------------------------------- 3. containers
+# (a changed key is picked up because `up -d` recreates containers whose settings changed)
 step "3/6  Starting the machine (first time: a few minutes to build)"
 dc up -d --build --remove-orphans
 note "waiting for it to answer"

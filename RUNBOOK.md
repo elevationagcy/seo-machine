@@ -70,6 +70,7 @@ If anything goes wrong it stops with a red **STOPPED** line and undoes its Caddy
 
 **To update later** (new version from the build chat): the same command with the new zip. Your data, key and password are kept.
 **To change the site password:** `ssh -t root@186.242.209.46 'bash /opt/seo/seo-machine/deploy/install.sh --new-password'`.
+**To replace the OpenRouter key** (lost, leaked or rotated): first create a new key on openrouter.ai (Keys) and delete the old one there, then run `ssh -t root@186.242.209.46 'bash /opt/seo/seo-machine/deploy/install.sh --new-key'` and paste the new key.
 
 Then do the reboot test (step 6 below).
 
