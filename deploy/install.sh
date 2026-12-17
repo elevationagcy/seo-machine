@@ -63,6 +63,7 @@ ask_secret() {
 yes_no() { local a=""; read -rp "   $1 (y/N) " a || true; [[ "$a" =~ ^[Yy] ]]; }
 
 # ---------------------------------------------------------------- 1. checks
+echo "SEO Asset Machine installer, Phase 1b"
 step "1/7  Checking the server"
 [ "$(id -u)" = 0 ] || die "run this as root (you are $(id -un))"
 command -v docker >/dev/null || die "Docker is not installed"
@@ -243,6 +244,13 @@ PORTAL_END=$(portal_code)
 if [ "$PORTAL_END" = "$PORTAL_BEFORE" ]; then ok "portal unchanged ($PORTAL_END)"
 else note "portal answered $PORTAL_END (was $PORTAL_BEFORE): check it in your browser now"; fi
 
-printf '\n\033[1mDone.\033[0m Open %s, sign in, and set up two-step sign-in with your phone.\n' "$SITE_URL"
+printf '\n\033[1mDone.\033[0m Open %s in your browser and sign in. The QR code for two-step sign-in\nappears there, in the browser, at your first sign-in (not in this terminal).\n' "$SITE_URL"
+# what's still optional and not set up (each can be done any time)
+LATER=""
+has_secret TELEGRAM_BOT_TOKEN || has_secret RESEND_API_KEY || has_secret SMTP_URL || LATER="$LATER\n   alerts      bash $APP_DIR/deploy/install.sh --alerts"
+has_secret BACKUP_S3_BUCKET || LATER="$LATER\n   backups     bash $APP_DIR/deploy/install.sh --backups   (until then backups stay on the server only)"
+has_secret HEALTHCHECKS_URL || LATER="$LATER\n   monitoring  bash $APP_DIR/deploy/install.sh --monitoring"
+[ -n "$LATER" ] && printf '\nNot set up yet (optional, any time):%b\n' "$LATER"
 printf 'Status any time:  cd %s && docker compose --env-file %s ps\n' "$APP_DIR" "$SECRETS"
-printf 'Restore test:     bash %s/deploy/restore.sh\n\n' "$APP_DIR"
+printf 'Restore test:     bash %s/deploy/restore.sh\n' "$APP_DIR"
+printf 'Calibration:      cd %s && docker compose --env-file %s exec api node apps/server/dist/calibrate.js\n\n' "$APP_DIR" "$SECRETS"
