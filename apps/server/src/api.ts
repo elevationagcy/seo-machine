@@ -2,15 +2,14 @@
 import { Redis } from "ioredis";
 import { buildApp } from "./app.js";
 import { describeConfig, loadConfig } from "./config.js";
-import { createDb } from "./db/client.js";
-import { runMigrations } from "./db/migrate.js";
+import { createDb, scoped } from "./db/client.js";
+import { Alerter } from "./alerts.js";
 
 const cfg = loadConfig();
 console.log("[api] config", JSON.stringify(describeConfig(cfg)));
-await runMigrations(cfg.databaseUrl);
 const { pool } = createDb(cfg.databaseUrl, 10);
 const redis = new Redis(cfg.redisUrl, { maxRetriesPerRequest: 3 });
-const app = await buildApp({ cfg, pool, redis });
+const app = await buildApp({ cfg, pool, redis, alerter: new Alerter(cfg, scoped(pool, "all")) });
 await app.listen({ host: cfg.apiHost, port: cfg.apiPort });
 
 for (const sig of ["SIGTERM", "SIGINT"] as const) {

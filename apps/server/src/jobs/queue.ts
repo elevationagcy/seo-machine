@@ -16,10 +16,15 @@
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import type pg from "pg";
+import { scoped } from "../db/client.js";
 import type { Config } from "../config.js";
 import { liveSample } from "../llm/factory.js";
 import { claimJob, cleanMockFlags, finishJob, getMockWindow, getRunnerState, recoverOrphans, runnableJobs, updateMockWindow } from "../repo/jobs.js";
 import { runJob, type StreamSink } from "./run-job.js";
+import type { Alerter } from "../alerts.js";
+import { checkBudget, withBudget } from "../budgets.js";
+import { clientStatus } from "../clients.js";
+import { audit } from "../repo/audit.js";
 
 export const QUEUE_NAME = "seo-pipeline";
 /** The API publishes here after Start or a new job, so the worker dispatches at once instead of at its next tick. */
@@ -34,8 +39,15 @@ export function redisStream(redis: Redis): StreamSink {
 
 export interface WorkerHandle { close(): Promise<void>; dispatchNow(): Promise<void>; active: Set<string> }
 
-export async function startWorker(cfg: Config, pool: pg.Pool, opts: { dispatchMs?: number; log?: (m: string) => void } = {}): Promise<WorkerHandle> {
+/**
+ * raw: a pool connected as the app role (seo_app). The dispatcher and queue state use a
+ * system scope (all clients); each job runs with a scope of its own client only, so
+ * Postgres refuses anything the pipeline might try against another client's rows.
+ */
+export async function startWorker(cfg: Config, raw: pg.Pool, opts: { dispatchMs?: number; log?: (m: string) => void; alerter?: Alerter | null } = {}): Promise<WorkerHandle> {
+  const alerter = opts.alerter ?? null;
   const log = opts.log ?? ((m: string) => console.log(m));
+  const pool = scoped(raw, "all");
   const connection = new Redis(cfg.redisUrl, { maxRetriesPerRequest: null });
   const kv = new Redis(cfg.redisUrl, { maxRetriesPerRequest: 3 });
   connection.on("error", (e) => log(`[worker] redis: ${e.message}`));
@@ -64,19 +76,40 @@ export async function startWorker(cfg: Config, pool: pg.Pool, opts: { dispatchMs
       active.add(id);
       const job = claimed.job;
       const mock = claimed.mock || cfg.llm.mode === "mock";
-      const sample = mock ? null : liveSample(cfg, pool, kv, { clientId, jobId: id });
-      if (!mock && !sample) {
+      const jobPool = scoped(raw, [clientId]);
+      if (clientStatus(cfg, clientId) === "dormant") {
+        await finishJob(pool, job, { status: "paused", pauseReason: "dormant", pauseMessage: `Paused: ${clientId} is dormant. Switch it to active in config/owner.yaml, or remove the job.`, error: "client is dormant" });
+        return;
+      }
+      const budgetState = { hit: null as string | null };
+      const live = mock ? null : liveSample(cfg, pool, kv, { clientId, jobId: id }, alerter);
+      if (!mock && !live) {
         await finishJob(pool, job, { status: "paused", pauseReason: "error", pauseMessage: "The job stopped with an error: no OpenRouter API key is set on the server (OPENROUTER_API_KEY in /opt/seo/secrets.env). Press Resume after adding it.", error: "OpenRouter API key missing" });
         return;
       }
+      if (!mock) {
+        const b = await checkBudget(pool, clientId, id);
+        if (!b.ok) {
+          await finishJob(pool, job, { status: "paused", pauseReason: "budget", pauseMessage: b.message, error: b.message });
+          await audit(pool, { actorType: "job", actorId: id, action: "job.paused.budget", clientId, reason: b.message });
+          return;
+        }
+      }
+      const sample = live ? withBudget(live, pool, clientId, id, budgetState) : null;
       // v2 mock test flags: the shared "window" from the page's last Start, then the job's own
       const shared = mock ? cleanMockFlags(await getMockWindow(pool)) : {};
       const windowFlags = mock ? { ...shared, ...cleanMockFlags(job.mockFlags) } : undefined;
       const onMockWindow = mock ? (after: Record<string, unknown>) => updateMockWindow(pool, shared, after) : undefined;
       log(`[worker] job ${id} started (${mock ? "mock" : "live"})`);
       const mockDelayMs = !mock ? 0 : Number(job.mockFlags?.__SERVER_MOCK_DELAY_MS__) || Number(process.env.SERVER_MOCK_DELAY_MS) || 0;
-      const out = await runJob({ pool, job, sample, windowFlags, onMockWindow, mockDelayMs, stream, log });
+      const out = await runJob({ pool: jobPool, sysPool: pool, job, sample, windowFlags, onMockWindow, mockDelayMs, stream, log, budgetState });
       log(`[worker] job ${id} ${out.status}${out.pauseReason ? " (" + out.pauseReason + ")" : ""}`);
+      const cost = Number((await pool.query("SELECT cost_usd::float AS c, asset_id FROM jobs WHERE id = $1", [id])).rows[0]?.c ?? 0);
+      await audit(pool, { actorType: "job", actorId: id, action: out.status === "done" ? "job.done" : "job.paused." + (out.pauseReason ?? "error"), clientId, target: job.keyword ?? null, reason: out.pauseMessage ?? null, costUsd: cost, outputs: { mock } });
+      if (alerter && out.status === "paused" && (out.pauseReason === "error" || out.pauseReason === "budget")) {
+        await alerter.send(out.pauseReason === "budget" ? "budget" : "job_failed", out.pauseReason === "budget" ? `Job paused by a budget: ${job.keyword ?? id}` : `Job stopped with an error: ${job.keyword ?? id}`,
+          `${out.pauseMessage ?? ""}\nClient: ${clientId}\nThe queue is paused; open the Run screen to resume or remove the job.`, { dedupeKey: `job:${id}:${out.pauseReason}`, quietHours: 12 });
+      }
     } finally {
       active.delete(id);
       if (locked) await c.query("SELECT pg_advisory_unlock(hashtext($1))", ["client:" + clientId]).catch(() => {});

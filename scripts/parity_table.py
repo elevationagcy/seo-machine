@@ -121,9 +121,9 @@ def main():
         per_run.append(f"| {run} | {len(base)} | {counts['Ported']} | {counts['Replaced']} | {counts['Retired']} | {counts['UNEXPLAINED']} |")
     total = sum(totals.values())
     md = [
-        "# Test parity: legacy v2 checks on the server (Phase 1a)",
+        "# Test parity: legacy v2 checks on the server (Phase 1b: sign-in, row-level security and all checks on)",
         "",
-        "Every check the v2 test suites make, run **unchanged** (no legacy test file edited) against the server: the server-built page served by the real API over HTTP, with the background worker (v2 MockLLM), Postgres 16 and Redis. Each suite starts from an empty database. Baseline: the same suites against the original artifact page, all passing.",
+        "Every check the v2 test suites make, run **unchanged** (no legacy test file edited) against the server: the server-built page served by the real API over HTTP, with the background worker (v2 MockLLM), Postgres 16 and Redis. Each suite starts from an empty database. Since Phase 1b the suites reach the signed-in API through a test-only proxy that adds an owner's session cookie (D-029). Baseline: the same suites against the original artifact page, all passing.",
         "",
         "How to reproduce: `node --import tsx apps/server/test/legacy-on-server.ts` then `python3 scripts/parity_table.py`. Raw logs: `docs/parity/`.",
         "",
@@ -140,8 +140,8 @@ def main():
         "## Also tested in Node, outside the browser",
         "",
         "- `packages/kernel/test/golden.test.ts` (23 tests): the nine v2 core files run verbatim on the server; more than 150 cases of lint, scoring, distinctness, CSV parsing, the instant audit, extraction, results, diff and every prompt give identical output in Node and in the original page in Chromium; scoring reproduces the stored overall score and status of all 12 production assets; the full pipeline gives identical assets in 7 job modes.",
-        "- `apps/server/test/*.test.ts`: OpenRouter client (14), database, import, documents and jobs (16, including resume after `kill -9`).",
-        "- `apps/web/test/e2e.test.ts` (6): the acceptance test (queue in the UI, close the browser, power loss mid-job, job finishes) and Stop/Resume from the Run screen.",
+        "- `apps/server/test/*.test.ts` (98): OpenRouter client, data and jobs (including resume after `kill -9`), database isolation and the append-only audit log, sign-in and 2FA, roles, budgets, alerts, encrypted credentials, backups and restore, scheduler, calibration.",
+        "- `apps/web/test/e2e.test.ts` (7): signing in through the real pages with a 2FA code, the Phase 1a acceptance test (queue in the UI, close the browser, power loss mid-job, job finishes), Stop/Resume, and sign-out.",
         "",
         "## Every check",
         "",

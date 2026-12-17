@@ -10,7 +10,7 @@
  * Keywords stay inside the client document in Phase 1a (as in v2). Phase 3 moves them to
  * their own versioned table for the approved target list.
  */
-import { bigint, bigserial, boolean, index, integer, jsonb, numeric, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, index, integer, jsonb, numeric, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "string" });
 
@@ -143,4 +143,106 @@ export const llmPayloads = pgTable("llm_payloads", {
   prompt: jsonb("prompt").notNull(),
   output: text("output").notNull().default(""),
   createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+/* ------------------------------------------------------------------ Phase 1b */
+
+/** People who can sign in. Roles: owner (everything, incl. approvals), editor (draft, fact-check, run), viewer (read). */
+export const users = pgTable("users", {
+  id: text("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  role: text("role").notNull(), // owner | editor | viewer
+  passwordHash: text("password_hash").notNull(),
+  mustChangePassword: boolean("must_change_password").notNull().default(false),
+  totpSecretEnc: text("totp_secret_enc"), // envelope-encrypted base32 secret; null until 2FA is set up
+  totpLastCounter: bigint("totp_last_counter", { mode: "number" }).notNull().default(0), // last accepted TOTP time step (blocks code reuse)
+  recoveryCodes: jsonb("recovery_codes").notNull().default([]), // sha256 hashes of unused codes
+  disabled: boolean("disabled").notNull().default(false),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/** Which clients an editor or viewer may see. Owners see every client. */
+export const userClientAccess = pgTable("user_client_access", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+}, (t) => ({ pk: uniqueIndex("uca_pk").on(t.userId, t.clientId) }));
+
+/** Browser sessions. Only the SHA-256 of the cookie value is stored. */
+export const sessions = pgTable("sessions", {
+  id: text("id").primaryKey(), // sha256(token)
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  stage: text("stage").notNull(), // password (2FA still needed) | full
+  twofaAt: ts("twofa_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+  expiresAt: ts("expires_at").notNull(),
+  ip: text("ip"),
+  userAgent: text("user_agent"),
+}, (t) => ({ byUser: index("sessions_user_idx").on(t.userId) }));
+
+/**
+ * Append-only record of every action by every user, job and agent. The app's database role
+ * may only INSERT and SELECT here, and a trigger rejects UPDATE, DELETE and TRUNCATE for
+ * everyone (see migration 0002). Kept forever.
+ */
+export const auditLog = pgTable("audit_log", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  at: ts("at").notNull().defaultNow(),
+  actorType: text("actor_type").notNull(), // user | job | agent | system
+  actorId: text("actor_id"),
+  action: text("action").notNull(),
+  clientId: text("client_id"),
+  target: text("target"),
+  reason: text("reason"),
+  inputs: jsonb("inputs"),
+  outputs: jsonb("outputs"),
+  costUsd: numeric("cost_usd", { precision: 12, scale: 6 }),
+  approvedBy: text("approved_by"),
+  contentSha256: text("content_sha256"),
+  ip: text("ip"),
+}, (t) => ({ byTime: index("audit_time_idx").on(t.at), byClient: index("audit_client_idx").on(t.clientId, t.at) }));
+
+/** Per-client credentials (WordPress app passwords, API tokens...), envelope-encrypted. Never returned by the API. */
+export const clientCredentials = pgTable("client_credentials", {
+  id: text("id").primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  label: text("label").notNull().default(""),
+  sealed: jsonb("sealed").notNull(), // { v, kid, dek: {iv,ct,tag}, data: {iv,ct,tag} }
+  createdAt: ts("created_at").notNull().defaultNow(),
+  rotatedAt: ts("rotated_at"),
+}, (t) => ({ byClient: index("credentials_client_idx").on(t.clientId, t.kind) }));
+
+/** Alerts already sent, so one problem doesn't send a flood. */
+export const alertsSent = pgTable("alerts_sent", {
+  dedupeKey: text("dedupe_key").primaryKey(),
+  type: text("type").notNull(),
+  title: text("title").notNull(),
+  channels: jsonb("channels").notNull().default({}),
+  sentAt: ts("sent_at").notNull().defaultNow(),
+});
+
+/** Scheduled task runs (one row per task per time slot, so a task can't run twice for the same slot). */
+export const schedulerRuns = pgTable("scheduler_runs", {
+  task: text("task").notNull(),
+  slot: text("slot").notNull(),
+  status: text("status").notNull(), // running | ok | error
+  detail: text("detail"),
+  startedAt: ts("started_at").notNull().defaultNow(),
+  finishedAt: ts("finished_at"),
+}, (t) => ({ pk: uniqueIndex("scheduler_runs_pk").on(t.task, t.slot) }));
+
+/** Backups taken (local and offsite). */
+export const backups = pgTable("backups", {
+  id: text("id").primaryKey(),
+  startedAt: ts("started_at").notNull().defaultNow(),
+  finishedAt: ts("finished_at"),
+  status: text("status").notNull(), // running | ok | error
+  bytes: integer("bytes"),
+  sha256: text("sha256"),
+  counts: jsonb("counts"),
+  offsiteKey: text("offsite_key"),
+  localPath: text("local_path"),
+  error: text("error"),
 });

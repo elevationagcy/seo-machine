@@ -3,6 +3,8 @@ import type pg from "pg";
 import type { Redis } from "ioredis";
 import type { Config } from "../config.js";
 import { addJobCost } from "../repo/jobs.js";
+import type { Alerter } from "../alerts.js";
+import { budgetAlerts } from "../budgets.js";
 import { createOpenRouterSample, type CallCache, type CallRecord } from "./openrouter.js";
 
 export function redisCache(redis: Redis): CallCache {
@@ -24,8 +26,11 @@ export async function recordCall(pool: pg.Pool, ctx: { clientId?: string | null;
   if (ctx.jobId && r.costUsd > 0) await addJobCost(pool, ctx.jobId, r.costUsd);
 }
 
-/** Live OpenRouter sample for one job or request; null when no key is configured. */
-export function liveSample(cfg: Config, pool: pg.Pool, redis: Redis | null, ctx: { clientId?: string | null; jobId?: string | null }) {
+/**
+ * Live OpenRouter sample for one job or request; null when no key is configured.
+ * pool must have the system scope (calls are recorded against any client, or none).
+ */
+export function liveSample(cfg: Config, pool: pg.Pool, redis: Redis | null, ctx: { clientId?: string | null; jobId?: string | null }, alerter: Alerter | null = null) {
   if (!cfg.llm.openrouterKey) return null;
   return createOpenRouterSample({
     apiKey: cfg.llm.openrouterKey,
@@ -35,7 +40,15 @@ export function liveSample(cfg: Config, pool: pg.Pool, redis: Redis | null, ctx:
     maxRetries: cfg.llm.maxRetries,
     cacheTtlSeconds: cfg.llm.cacheTtlSeconds,
     cache: redis ? redisCache(redis) : null,
-    onCall: (r) => recordCall(pool, ctx, r),
+    onCall: async (r) => {
+      await recordCall(pool, ctx, r);
+      if (r.costUsd > 0) await budgetAlerts(pool, alerter, ctx.clientId ?? null).catch((e) => console.warn("[budgets] alert check failed:", e.message));
+      if (alerter && r.status === "error" && (r.errorCode === "auth_error" || r.errorCode === "insufficient_credits")) {
+        await alerter.send("connector", r.errorCode === "auth_error" ? "OpenRouter rejected the API key" : "OpenRouter: out of credits or key limit reached",
+          r.errorCode === "auth_error" ? "Jobs are paused. Create a new key on openrouter.ai and run install.sh --new-key on the server." : "Jobs are paused. Add credits or raise the key's limit on openrouter.ai, then press Resume.",
+          { dedupeKey: "openrouter:" + r.errorCode, quietHours: 6 });
+      }
+    },
     baseUrl: cfg.llm.baseUrl,
   });
 }

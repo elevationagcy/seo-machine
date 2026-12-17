@@ -11,34 +11,38 @@ import type pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { loadConfig, type Config } from "../src/config.js";
-import { createDb } from "../src/db/client.js";
+import { createDb, scoped } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { importLegacy } from "../src/import-legacy.js";
 import { startWorker, type WorkerHandle } from "../src/jobs/queue.js";
 import { mergeServerOwnedKeywordFields } from "../src/repo/docs.js";
-import { startServices, type Services } from "./helpers/services.js";
+import { startServices, TEST_APP_PASSWORD, type Services } from "./helpers/services.js";
+import { as, makeUser, TEST_MASTER_KEY } from "./helpers/auth.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..", "..", "..");
 const LEGACY = join(ROOT, "legacy", "data");
 
-let svc: Services; let pool: pg.Pool; let redis: Redis; let cfg: Config; let w: WorkerHandle | null = null;
+let svc: Services; let pool: pg.Pool; let appRaw: pg.Pool; let redis: Redis; let cfg: Config; let w: WorkerHandle | null = null;
 
 beforeAll(async () => {
   svc = await startServices();
-  cfg = loadConfig({ ...process.env, DATABASE_URL: svc.databaseUrl, REDIS_URL: svc.redisUrl, LLM_MODE: "mock", OPENROUTER_API_KEY: "" });
+  cfg = loadConfig({ ...process.env, DATABASE_URL: svc.appUrl, REDIS_URL: svc.redisUrl, LLM_MODE: "mock", OPENROUTER_API_KEY: "", MASTER_KEY: TEST_MASTER_KEY });
   cfg.worker.concurrency = 2;
   redis = new Redis(svc.redisUrl, { maxRetriesPerRequest: 3 });
 });
-afterAll(async () => { await pool?.end().catch(() => {}); redis?.disconnect(); await svc?.stop(); });
+afterAll(async () => { await pool?.end().catch(() => {}); await appRaw?.end().catch(() => {}); redis?.disconnect(); await svc?.stop(); });
 beforeEach(async () => {
-  await pool?.end().catch(() => {});
+  await pool?.end().catch(() => {}); await appRaw?.end().catch(() => {});
   await svc.resetDb(); await redis.flushall();
-  await runMigrations(svc.databaseUrl);
-  pool = createDb(svc.databaseUrl, 10).pool;
+  await runMigrations(svc.databaseUrl, { appPassword: TEST_APP_PASSWORD });
+  pool = createDb(svc.databaseUrl, 10).pool;   // owner connection: assertions only
+  appRaw = createDb(svc.appUrl, 10).pool;      // the app's role: what the code under test uses
 });
 
-async function app() { return buildApp({ cfg, pool, redis }); }
+/** The API, signed in as an owner (sign-in itself is tested in auth.test.ts). */
+async function app(c: Config = cfg) { const u = await makeUser(appRaw, "owner"); return as(await buildApp({ cfg: c, pool: appRaw, redis }), u.token); }
+const imp = (opts?: any) => importLegacy(scoped(appRaw, "all"), LEGACY, opts);
 const waitFor = async (fn: () => Promise<boolean>, ms = 60000, step = 200) => {
   const t = Date.now();
   while (Date.now() - t < ms) { if (await fn()) return; await new Promise((r) => setTimeout(r, step)); }
@@ -48,7 +52,7 @@ const jobStatus = async (id: string) => (await pool.query("SELECT status FROM jo
 
 describe("migrations and legacy import", () => {
   it("imports every legacy document with counts matching Phase 0, ids kept, queued keywords reset", async () => {
-    const rep = await importLegacy(pool, LEGACY);
+    const rep = await imp();
     expect(rep.mismatches).toEqual([]);
     expect(rep.counts).toEqual({ clients: 1, assets: 12, pages: 4, metrics: 0, audits: 0, settings: 0 });
     expect(rep.counts).toEqual(rep.expected);
@@ -62,21 +66,21 @@ describe("migrations and legacy import", () => {
   });
 
   it("refuses to import twice without --replace, and --replace gives the same result", async () => {
-    await importLegacy(pool, LEGACY);
-    await expect(importLegacy(pool, LEGACY)).rejects.toThrow(/--replace/);
-    const rep = await importLegacy(pool, LEGACY, { replace: true });
+    await imp();
+    await expect(imp()).rejects.toThrow(/--replace/);
+    const rep = await imp({ replace: true });
     expect(rep.ok).toBe(true);
   });
 
   it("migrations are idempotent", async () => {
-    await runMigrations(svc.databaseUrl);
+    await runMigrations(svc.databaseUrl, { appPassword: TEST_APP_PASSWORD });
     expect((await pool.query("SELECT state FROM runner_state")).rows).toEqual([{ state: "idle" }]);
   });
 });
 
 describe("documents API", () => {
   it("serves state, writes documents, records deletions for polling browsers", async () => {
-    await importLegacy(pool, LEGACY);
+    await imp();
     const a = await app();
     const s0 = (await a.inject({ method: "GET", url: "/api/state" })).json();
     expect(s0.docs.clients).toHaveLength(1);
@@ -94,7 +98,7 @@ describe("documents API", () => {
   });
 
   it("rejects documents without a client, for a missing client, or moved between clients", async () => {
-    await importLegacy(pool, LEGACY);
+    await imp();
     const a = await app();
     expect((await a.inject({ method: "PUT", url: "/api/docs/assets/x1", payload: { keyword: "k" } })).statusCode).toBe(400);
     expect((await a.inject({ method: "PUT", url: "/api/docs/assets/x1", payload: { clientId: "nobody" } })).statusCode).toBe(409);
@@ -107,7 +111,7 @@ describe("documents API", () => {
   });
 
   it("keeps server-owned keyword fields when a browser saves an out-of-date client", async () => {
-    await importLegacy(pool, LEGACY);
+    await imp();
     const a = await app();
     const c = (await pool.query("SELECT data FROM clients WHERE id = 'monetize-brands'")).rows[0].data;
     const k = c.keywords.find((x: any) => x.assetId);
@@ -158,7 +162,7 @@ describe("v1-shaped documents (replaces test_compat_v1's in-browser round)", () 
     expect((await a.inject({ method: "PUT", url: "/api/docs/assets/" + v1.assetId, payload: { ...v1.asset, notes: "edited note" } })).statusCode).toBe(200);
     const stored = (await pool.query("SELECT data FROM assets WHERE id = $1", [v1.assetId])).rows[0].data;
     for (const k of Object.keys(v1.asset)) if (k !== "notes") expect(stored[k], k).toEqual(v1.asset[k]);
-    w = await startWorker(cfg, pool, { dispatchMs: 150, log: () => {} });
+    w = await startWorker(cfg, appRaw, { dispatchMs: 150, log: () => {} });
     await a.inject({ method: "POST", url: "/api/jobs", payload: { id: "job_v1round", clientId: "monetize-brands", clientName: "Monetize Brands", keywordId: v1.asset.keywordId, keyword: v1.asset.keyword, assetType: v1.asset.assetType, mode: "round", assetId: v1.assetId, mock: true } });
     await a.inject({ method: "POST", url: "/api/runner/start" });
     await waitFor(async () => (await jobStatus("job_v1round")) === "done");
@@ -181,12 +185,12 @@ describe("live model errors (replaces test_fake_caps' not_granted path)", () => 
     let hits = 0;
     const fake = createServer((_q, r) => { hits++; r.writeHead(401, { "Content-Type": "application/json" }); r.end(JSON.stringify({ error: { code: 401, message: "No auth credentials found" } })); });
     await new Promise<void>((r) => fake.listen(0, "127.0.0.1", r));
-    const liveCfg = loadConfig({ ...process.env, DATABASE_URL: svc.databaseUrl, REDIS_URL: svc.redisUrl, LLM_MODE: "live", OPENROUTER_API_KEY: "test-key-not-real", OPENROUTER_BASE_URL: `http://127.0.0.1:${(fake.address() as any).port}` });
-    await importLegacy(pool, LEGACY);
-    const a = await buildApp({ cfg: liveCfg, pool, redis });
+    const liveCfg = loadConfig({ ...process.env, DATABASE_URL: svc.appUrl, REDIS_URL: svc.redisUrl, LLM_MODE: "live", OPENROUTER_API_KEY: "test-key-not-real", MASTER_KEY: TEST_MASTER_KEY, OPENROUTER_BASE_URL: `http://127.0.0.1:${(fake.address() as any).port}` });
+    await imp();
+    const a = await app(liveCfg);
     const k = await firstNewKeyword();
     await a.inject({ method: "POST", url: "/api/jobs", payload: spec(k, { mock: false, id: "job_live401" }) });
-    w = await startWorker(liveCfg, pool, { dispatchMs: 150, log: () => {} });
+    w = await startWorker(liveCfg, appRaw, { dispatchMs: 150, log: () => {} });
     await a.inject({ method: "POST", url: "/api/runner/start" });
     await waitFor(async () => (await jobStatus("job_live401")) === "paused");
     const rs = (await pool.query("SELECT state, pause_reason, pause_message FROM runner_state")).rows[0];
@@ -200,7 +204,7 @@ describe("live model errors (replaces test_fake_caps' not_granted path)", () => 
 });
 
 describe("jobs through the worker (MockLLM)", () => {
-  beforeEach(async () => { await importLegacy(pool, LEGACY); });
+  beforeEach(async () => { await imp(); });
   const stopWorker = async () => { if (w) { await w.close(); w = null; } };
 
   it("runs a queued job to a finished asset, sets the keyword, keeps the job's steps", async () => {
@@ -208,7 +212,7 @@ describe("jobs through the worker (MockLLM)", () => {
     const k = await firstNewKeyword();
     const job = (await a.inject({ method: "POST", url: "/api/jobs", payload: spec(k) })).json();
     expect((await pool.query("SELECT data FROM clients WHERE id='monetize-brands'")).rows[0].data.keywords.find((x: any) => x.id === k.id).status).toBe("queued");
-    w = await startWorker(cfg, pool, { dispatchMs: 200, log: () => {} });
+    w = await startWorker(cfg, appRaw, { dispatchMs: 200, log: () => {} });
     expect(await jobStatus(job.id)).toBe("waiting"); // queue idle: nothing runs until Start
     await a.inject({ method: "POST", url: "/api/runner/start" });
     await waitFor(async () => (await jobStatus(job.id)) === "done");
@@ -236,7 +240,7 @@ describe("jobs through the worker (MockLLM)", () => {
     const j3 = (await a.inject({ method: "POST", url: "/api/jobs", payload: { id: "job_second1", clientId: "second", keywordId: "kw2", keyword: "roof repair glendale", assetType: "landing", mock: true } })).json();
     const seen: Array<string[]> = [];
     const probe = setInterval(async () => { const r = await pool.query("SELECT id, client_id FROM jobs WHERE status = 'running'"); seen.push(r.rows.map((x) => x.client_id)); }, 50);
-    w = await startWorker(cfg, pool, { dispatchMs: 100, log: () => {} });
+    w = await startWorker(cfg, appRaw, { dispatchMs: 100, log: () => {} });
     await a.inject({ method: "POST", url: "/api/runner/start" });
     await waitFor(async () => [j1, j2, j3].every(() => true) && (await pool.query("SELECT count(*)::int AS n FROM jobs WHERE status = 'done'")).rows[0].n === 3, 120000);
     clearInterval(probe);
@@ -249,7 +253,7 @@ describe("jobs through the worker (MockLLM)", () => {
     const a = await app();
     const k = await firstNewKeyword();
     const job = (await a.inject({ method: "POST", url: "/api/jobs", payload: spec(k, { mockFlags: { __SERVER_MOCK_DELAY_MS__: 400 } }) })).json();
-    w = await startWorker(cfg, pool, { dispatchMs: 200, log: () => {} });
+    w = await startWorker(cfg, appRaw, { dispatchMs: 200, log: () => {} });
     await a.inject({ method: "POST", url: "/api/runner/start" });
     await waitFor(async () => { const r = await pool.query("SELECT job FROM jobs WHERE id = $1", [job.id]); return (r.rows[0].job.ctx?.steps ?? []).some((s: any) => s.id === "draft" && s.status === "done"); }, 60000, 50);
     const st = (await a.inject({ method: "POST", url: "/api/runner/stop" })).json();
@@ -271,7 +275,7 @@ describe("jobs through the worker (MockLLM)", () => {
     const a = await app();
     const k = await firstNewKeyword();
     const job = (await a.inject({ method: "POST", url: "/api/jobs", payload: spec(k, { mockFlags: { __MOCK_RATE_LIMIT_ONCE__: true } }) })).json();
-    w = await startWorker(cfg, pool, { dispatchMs: 200, log: () => {} });
+    w = await startWorker(cfg, appRaw, { dispatchMs: 200, log: () => {} });
     await a.inject({ method: "POST", url: "/api/runner/start" });
     await waitFor(async () => (await jobStatus(job.id)) === "paused");
     expect((await pool.query("SELECT state, pause_reason, pause_message FROM runner_state")).rows[0]).toEqual({ state: "paused", pause_reason: "rate_limited", pause_message: "Rate limited. Wait a minute or two, then press Resume." });
@@ -299,7 +303,7 @@ describe("jobs through the worker (MockLLM)", () => {
     const job = (await a.inject({ method: "POST", url: "/api/jobs", payload: spec(k, { mockFlags: { __SERVER_MOCK_DELAY_MS__: 600 } }) })).json();
     await a.inject({ method: "POST", url: "/api/runner/start" });
     // a real separate worker process, killed with SIGKILL (no clean-up of any kind)
-    const env = { ...process.env, DATABASE_URL: svc.databaseUrl, REDIS_URL: svc.redisUrl, LLM_MODE: "mock", OPENROUTER_API_KEY: "" };
+    const env = { ...process.env, DATABASE_URL: svc.appUrl, REDIS_URL: svc.redisUrl, LLM_MODE: "mock", OPENROUTER_API_KEY: "" };
     const child: ChildProcess = fork(join(HERE, "helpers", "worker-proc.ts"), [], { env, execArgv: ["--import", "tsx"], stdio: "ignore" });
     await waitFor(async () => { const r = await pool.query("SELECT status, job FROM jobs WHERE id = $1", [job.id]); return r.rows[0].status === "running" && (r.rows[0].job.ctx?.steps ?? []).some((s: any) => s.id === "review1" && s.status === "done"); }, 60000, 50);
     child.kill("SIGKILL");
@@ -307,7 +311,7 @@ describe("jobs through the worker (MockLLM)", () => {
     const mid = (await pool.query("SELECT status, job FROM jobs WHERE id = $1", [job.id])).rows[0];
     expect(mid.status).toBe("running"); // left behind by the dead process
     const doneAtKill = mid.job.ctx.steps.filter((s: any) => s.status === "done").map((s: any) => s.id);
-    w = await startWorker(cfg, pool, { dispatchMs: 200, log: () => {} });
+    w = await startWorker(cfg, appRaw, { dispatchMs: 200, log: () => {} });
     await waitFor(async () => (await jobStatus(job.id)) === "done", 90000);
     const fin = (await pool.query("SELECT job, asset_id FROM jobs WHERE id = $1", [job.id])).rows[0];
     expect(fin.asset_id).toBeTruthy();

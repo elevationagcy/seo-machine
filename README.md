@@ -2,12 +2,13 @@
 
 Monetize Brands' SEO production system. It moves the v2 browser tool (Claude artifact, 4 Dec 2026) onto the Hostinger VPS at `seo.monetizebrands.com`, adding live data, a background queue, safe publishing, measurement, reporting and a locked-down agent interface. **Only the owner can publish or change anything on a live site.**
 
-**Current phase: 1a (server foundation), awaiting owner approval.** See `docs/PHASE-1A-REPORT.md`. Phase 0: `docs/PHASE-0-REPORT.md`.
+**Current phase: 1b (hardening), awaiting owner approval.** See `docs/PHASE-1B-REPORT.md`. Earlier: `docs/PHASE-1A-REPORT.md`, `docs/PHASE-0-REPORT.md`.
 
 ## Where things are
 
 | Path | What |
 |---|---|
+| `docs/PHASE-1B-REPORT.md` | Phase 1b report: sign-in and 2FA, isolation, audit log, budgets, backups, alerts |
 | `docs/PHASE-1A-REPORT.md` | Phase 1a report: what was built, acceptance tests, deploy steps, risks |
 | `docs/PARITY.md` | Every legacy v2 check and what happened to it on the server |
 | `docs/PHASE-0-REPORT.md` | Phase 0 report: what was done, acceptance tests, owner checklist, risks |
@@ -26,6 +27,7 @@ Monetize Brands' SEO production system. It moves the v2 browser tool (Claude art
 | `apps/server/` | API, background worker, database schema and migrations, legacy importer |
 | `apps/web/` | Builds the web UI from the v2 screens (`build.mjs`) |
 | `deploy/install.sh` | One-command install and update on the VPS (see RUNBOOK, "the quick way") |
+| `deploy/restore.sh` | Restore test: newest offsite backup into a scratch database, every table checked |
 | `Dockerfile`, `docker-compose.yml`, `deploy/caddy/` | How it runs on the VPS |
 | `scripts/` | Legacy export conversion and validation, read-only VPS audit, legacy-suite runner, parity table |
 

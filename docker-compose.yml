@@ -1,13 +1,31 @@
-# SEO Asset Machine (project 2) on the VPS.
-#   cd /opt/seo/app && docker compose --env-file /opt/seo/secrets.env up -d --build
-# Only the API publishes a port, and only on 127.0.0.1 (Caddy proxies to it).
-# Postgres and Redis are reachable only inside the "seo_internal" network.
-# Nothing here touches project 1 (client-portal, portal-review, Hermes) or Caddy.
+# SEO Asset Machine (project 2) on the VPS. Started by deploy/install.sh:
+#   docker compose --env-file /opt/seo/secrets.env up -d --build
+#
+# - Only the API publishes a port, and only on 127.0.0.1 (Caddy proxies to it).
+# - Postgres and Redis are reachable only inside the "seo_internal" network.
+# - Database credentials are split by job: the one-shot "migrate" service holds the owner
+#   password; api, worker and scheduler connect as seo_app (row-level security applies);
+#   backups read as seo_backup (read-only). See DECISIONS.md D-020.
+# - Nothing here touches project 1 (client-portal, portal-review, Hermes) or Caddy.
 name: seo
 
 x-logging: &logging
   driver: json-file
   options: { max-size: "10m", max-file: "3" }
+
+x-app-env: &app-env
+  DATABASE_URL: postgres://seo_app:${APP_DB_PASSWORD:?run deploy/install.sh}@postgres:5432/seo
+  REDIS_URL: redis://:${REDIS_PASSWORD:?run deploy/install.sh}@redis:6379
+  MASTER_KEY: ${MASTER_KEY:?run deploy/install.sh}
+  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+  OWNER_CONFIG: /app/config/owner.yaml
+  LLM_MODE: ${LLM_MODE:-live}
+  TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+  TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  SMTP_URL: ${SMTP_URL:-}
+  ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-}
+  ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
 
 x-app: &app
   build: .
@@ -18,12 +36,7 @@ x-app: &app
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
-  environment:
-    DATABASE_URL: postgres://seo:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in /opt/seo/secrets.env}@postgres:5432/seo
-    REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in /opt/seo/secrets.env}@redis:6379
-    OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-    OWNER_CONFIG: /app/config/owner.yaml
-    LLM_MODE: ${LLM_MODE:-live}
+    migrate: { condition: service_completed_successfully }
 
 services:
   postgres:
@@ -34,7 +47,7 @@ services:
     environment:
       POSTGRES_USER: seo
       POSTGRES_DB: seo
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in /opt/seo/secrets.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run deploy/install.sh}
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U seo -d seo"]
@@ -49,8 +62,6 @@ services:
     restart: unless-stopped
     logging: *logging
     networks: [seo_internal]
-    # The queue's source of truth is Postgres; Redis keeps an append-only file anyway so
-    # in-flight messages survive a restart without waiting for the dispatcher.
     # password read from the environment at start, so it isn't written into the container's command line
     command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes --maxmemory 200mb --maxmemory-policy noeviction"]
     volumes: [redisdata:/data]
@@ -63,16 +74,28 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
     mem_limit: 256m
 
+  # One-shot: applies migrations and keeps the app's database roles and grants up to date.
+  migrate:
+    image: seo-machine:latest
+    build: .
+    restart: "no"
+    logging: *logging
+    networks: [seo_internal]
+    depends_on: { postgres: { condition: service_healthy } }
+    command: ["node", "apps/server/dist/db/migrate.js"]
+    environment:
+      DATABASE_ADMIN_URL: postgres://seo:${POSTGRES_PASSWORD}@postgres:5432/seo
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      BACKUP_DB_PASSWORD: ${BACKUP_DB_PASSWORD:?run deploy/install.sh}
+      OWNER_CONFIG: /app/config/owner.yaml
+    mem_limit: 256m
+
   api:
     <<: *app
     command: ["node", "apps/server/dist/api.js"]
     ports: ["127.0.0.1:3411:3411"]
     environment:
-      DATABASE_URL: postgres://seo:${POSTGRES_PASSWORD}@postgres:5432/seo
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-      OWNER_CONFIG: /app/config/owner.yaml
-      LLM_MODE: ${LLM_MODE:-live}
+      <<: *app-env
       API_HOST: 0.0.0.0        # inside the container; the host side is bound to 127.0.0.1 above
       API_PORT: "3411"
       WEB_DIST: /app/apps/web/dist
@@ -86,9 +109,44 @@ services:
   worker:
     <<: *app
     command: ["node", "apps/server/dist/worker.js"]
+    environment: *app-env
     # Stopping exits at once: running jobs keep their checkpoints and resume on the next start.
     stop_grace_period: 10s
     mem_limit: 1536m
+
+  scheduler:
+    <<: *app
+    command: ["node", "apps/server/dist/scheduler.js"]
+    environment:
+      <<: *app-env
+      BACKUP_DATABASE_URL: postgres://seo_backup:${BACKUP_DB_PASSWORD}@postgres:5432/seo
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_KEY_ID: ${BACKUP_S3_KEY_ID:-}
+      BACKUP_S3_SECRET: ${BACKUP_S3_SECRET:-}
+      HEALTHCHECKS_URL: ${HEALTHCHECKS_URL:-}
+    volumes: [backups:/backups]
+    mem_limit: 512m
+
+  # Not started by default. Used by deploy/restore.sh (restore test into a scratch database).
+  tools:
+    image: seo-machine:latest
+    build: .
+    profiles: ["tools"]
+    logging: *logging
+    networks: [seo_internal]
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      DATABASE_ADMIN_URL: postgres://seo:${POSTGRES_PASSWORD}@postgres:5432/seo
+      MASTER_KEY: ${MASTER_KEY}
+      OWNER_CONFIG: /app/config/owner.yaml
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_KEY_ID: ${BACKUP_S3_KEY_ID:-}
+      BACKUP_S3_SECRET: ${BACKUP_S3_SECRET:-}
+    volumes: [backups:/backups:ro]
 
 networks:
   seo_internal:
@@ -97,3 +155,4 @@ networks:
 volumes:
   pgdata:
   redisdata:
+  backups:

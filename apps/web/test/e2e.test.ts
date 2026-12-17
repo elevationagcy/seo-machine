@@ -15,10 +15,12 @@ import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../../server/src/app.js";
 import { loadConfig, type Config } from "../../server/src/config.js";
-import { createDb } from "../../server/src/db/client.js";
+import { createDb, scoped } from "../../server/src/db/client.js";
+import { totpAt } from "../../server/src/auth/totp.js";
 import { runMigrations } from "../../server/src/db/migrate.js";
 import { importLegacy } from "../../server/src/import-legacy.js";
-import { startServices, type Services } from "../../server/test/helpers/services.js";
+import { startServices, TEST_APP_PASSWORD, type Services } from "../../server/test/helpers/services.js";
+import { makeUser, TEST_MASTER_KEY } from "../../server/test/helpers/auth.js";
 import { build } from "../build.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -26,22 +28,23 @@ const ROOT = resolve(HERE, "..", "..", "..");
 const WORKER = join(ROOT, "apps", "server", "test", "helpers", "worker-proc.ts");
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= "/opt/pw-browsers";
 
-let svc: Services; let pool: pg.Pool; let cfg: Config; let redis: Redis;
+let svc: Services; let pool: pg.Pool; let appPool: pg.Pool; let cfg: Config; let redis: Redis;
 let api: Awaited<ReturnType<typeof buildApp>> | null = null; let base = "";
 let worker: ChildProcess | null = null; let browser: Browser;
 const errors: string[] = [];
 
 async function startApi() {
-  pool = createDb(svc.databaseUrl, 10).pool;
+  pool = createDb(svc.databaseUrl, 10).pool;     // owner connection: test assertions only
+  appPool = createDb(svc.appUrl, 10).pool;       // what the API uses (row-level security applies)
   redis = new Redis(svc.redisUrl, { maxRetriesPerRequest: 3 }); redis.on("error", () => {});
-  api = await buildApp({ cfg, pool, redis, webDist: join(ROOT, "apps", "web", "dist") });
+  api = await buildApp({ cfg, pool: appPool, redis, webDist: join(ROOT, "apps", "web", "dist") });
   await api.listen({ host: "127.0.0.1", port: base ? Number(new URL(base).port) : 0 });
   const addr = api.server.address() as any;
   base = `http://127.0.0.1:${addr.port}`;
 }
-async function stopApi() { await api?.close(); api = null; await pool.end().catch(() => {}); redis.disconnect(); }
+async function stopApi() { await api?.close(); api = null; await pool.end().catch(() => {}); await appPool.end().catch(() => {}); redis.disconnect(); }
 function startWorkerProc(delayMs: number) {
-  worker = fork(WORKER, [], { env: { ...process.env, DATABASE_URL: svc.databaseUrl, REDIS_URL: svc.redisUrl, LLM_MODE: "mock", OPENROUTER_API_KEY: "", SERVER_MOCK_DELAY_MS: String(delayMs) }, execArgv: ["--import", "tsx"], stdio: "ignore" });
+  worker = fork(WORKER, [], { env: { ...process.env, DATABASE_URL: svc.appUrl, MASTER_KEY: TEST_MASTER_KEY, REDIS_URL: svc.redisUrl, LLM_MODE: "mock", OPENROUTER_API_KEY: "", SERVER_MOCK_DELAY_MS: String(delayMs) }, execArgv: ["--import", "tsx"], stdio: "ignore" });
 }
 async function killWorker() { if (!worker) return; const w = worker; worker = null; w.kill("SIGKILL"); await new Promise((r) => (w.exitCode !== null ? r(null) : w.once("exit", r))); }
 const waitFor = async (fn: () => Promise<boolean>, ms = 60000, step = 200) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return; await new Promise((r) => setTimeout(r, step)); } throw new Error("timed out"); };
@@ -52,7 +55,19 @@ async function openPage(hash = "#mock"): Promise<Page> {
   page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
   page.on("dialog", (d) => { errors.push("native dialog: " + d.message()); void d.dismiss(); });
+  // sign in through the real pages: password, then the authenticator code
+  const u = await makeUser(appPool, "owner");
+  await page.goto(base + "/");
+  await page.waitForURL(/\/login/);
+  await page.fill("#email", u.email);
+  await page.fill("#password", u.password);
+  await page.click("button[type=submit]");
+  await page.waitForURL(/\/login\/2fa/);
+  await page.fill("#code", totpAt(u.totpSecret, Date.now() / 1000));
+  await page.click("button[type=submit]");
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
   await page.goto(base + "/" + hash);
+  await page.reload(); // a hash-only change doesn't reload; the page reads #mock when it starts
   await page.waitForFunction(() => (window as any).__seoam && (window as any).__seoam.store.ready && (window as any).__seoam.store.listClients().length > 0, null, { timeout: 15000 });
   return page;
 }
@@ -61,9 +76,9 @@ const nav = async (page: Page, view: string) => { await page.evaluate((v) => { l
 beforeAll(async () => {
   build();
   svc = await startServices();
-  cfg = loadConfig({ ...process.env, DATABASE_URL: svc.databaseUrl, REDIS_URL: svc.redisUrl, LLM_MODE: "live", OPENROUTER_API_KEY: "" });
-  await runMigrations(svc.databaseUrl);
-  const p = createDb(svc.databaseUrl, 2).pool; await importLegacy(p, join(ROOT, "legacy", "data")); await p.end();
+  cfg = loadConfig({ ...process.env, DATABASE_URL: svc.appUrl, REDIS_URL: svc.redisUrl, LLM_MODE: "live", OPENROUTER_API_KEY: "", MASTER_KEY: TEST_MASTER_KEY });
+  await runMigrations(svc.databaseUrl, { appPassword: TEST_APP_PASSWORD });
+  const p = createDb(svc.appUrl, 2).pool; await importLegacy(scoped(p, "all"), join(ROOT, "legacy", "data")); await p.end();
   await startApi();
   browser = await chromium.launch();
 }, 120000);
@@ -171,6 +186,17 @@ describe("v2 screens on the server", () => {
     await waitFor(async () => (await pool.query("SELECT count(*)::int AS n FROM jobs")).rows[0].n === 0, 10000);
     await page.context().close();
   }, 120000);
+
+  it("a signed-out browser is sent to the sign-in page, and the API refuses it", async () => {
+    const page = await openPage();
+    await page.locator("#acctLinks button").click();
+    await page.waitForURL(/\/login/);
+    const r = await page.evaluate(async () => (await fetch("/api/state")).status);
+    expect(r).toBe(401);
+    await page.goto(base + "/#library");
+    await page.waitForURL(/\/login\?next=/);
+    await page.context().close();
+  });
 
   it("raised no page errors in any of the above", () => {
     expect(errors.filter((e) => !/Failed to load resource|ERR_CONNECTION_REFUSED|poll failed/.test(e))).toEqual([]);

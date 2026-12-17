@@ -17,18 +17,41 @@
   async function api(method, path, body) {
     const r = await fetch(path, { method, headers: body !== undefined ? { "Content-Type": "application/json" } : {}, body: body !== undefined ? JSON.stringify(body) : undefined, credentials: "same-origin", cache: "no-store" });
     let j = null; try { j = await r.json(); } catch (e) { /* empty body */ }
+    if (r.status === 401) signedOut();
     if (!r.ok) { const err = (j && j.error) || {}; throw { code: err.code || "http_" + r.status, message: err.message || "HTTP " + r.status, status: r.status }; }
     return j;
   }
 
+  /** Session ended (signed out elsewhere, expired): go to the sign-in page and come back here after. */
+  let leaving = false;
+  function signedOut() {
+    if (leaving) return; leaving = true;
+    location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search + location.hash);
+  }
+
+  /** Account link and sign-out in the footer, next to the "saved" status. */
+  function addAccountLinks() {
+    const f = document.querySelector(".footer-inner");
+    if (!f || document.getElementById("acctLinks")) return;
+    const span = document.createElement("span");
+    span.id = "acctLinks";
+    span.innerHTML = '<a href="/account">Account</a> · <form method="post" action="/logout" style="display:inline"><button type="submit" style="background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Sign out</button></form>';
+    f.appendChild(span);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addAccountLinks); else addAccountLinks();
+
   function snapshot(col) { return Array.from(mirror[col].entries()).map(([id, data]) => ({ id, data })); }
   function emitCol(col) { const s = snapshot(col); handlers[col].forEach((h) => { try { h(s); } catch (e) { console.error(e); } }); }
 
+  let again = false;
   async function poll() {
-    if (polling) return; polling = true;
+    if (polling) { again = true; return; } // a poll asked for during another runs right after it
+    polling = true;
     clearTimeout(timer);
+    const startedAt = Date.now();
     try {
       const st = await api("GET", "/api/state" + (since ? "?since=" + encodeURIComponent(since) : ""));
+      st.__startedAt = startedAt;
       failures = 0;
       const changed = new Set();
       if (st.full) COLS.forEach((c) => { mirror[c] = new Map(); changed.add(c); });
@@ -44,7 +67,8 @@
     } finally {
       polling = false;
       const running = lastState && lastState.runner && lastState.runner.state === "running";
-      timer = setTimeout(poll, failures ? Math.min(30000, 2000 * failures) : running ? 1000 : 4000);
+      if (again) { again = false; timer = setTimeout(poll, 0); }
+      else timer = setTimeout(poll, failures ? Math.min(30000, 2000 * failures) : running ? 1000 : 4000);
     }
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
@@ -77,6 +101,7 @@
       try {
         const r = await fetch("/api/ai/sample", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ input, json: !!json }), signal: ctl.signal, credentials: "same-origin" });
         let j = null; try { j = await r.json(); } catch (e) { /* none */ }
+        if (r.status === 401) signedOut();
         if (!r.ok) { const err = (j && j.error) || {}; throw { code: err.code === "cancelled" ? "aborted" : err.code || "error", message: err.message || "HTTP " + r.status }; }
         if (!json && typeof opts.onText === "function") { try { opts.onText({ text: j.text, delta: j.text }); } catch (e) { /* display only */ } }
         return json ? j.value : { text: j.text, truncated: !!j.truncated };

@@ -1,21 +1,17 @@
 # Project 2 site for Caddy. Copy to /etc/caddy/sites/seo.monetizebrands.com.caddy
 # (RUNBOOK.md, "Deploying Phase 1a"). Project 1's site blocks are not touched.
 #
-# Interim protection for Phase 1a: one owner login checked by Caddy before anything reaches
-# the app. Replace REPLACE_WITH_HASH with the output of `caddy hash-password` run on the server
-# (Caddy accepts only hashed passwords: https://caddyserver.com/docs/caddyfile/directives/basic_auth).
-# Real accounts with 2FA replace this in Phase 1b.
+# Sign-in (password + 2FA) is handled by the app itself (Phase 1b). Caddy only adds HTTPS
+# and security headers. Referrer-Policy must not be no-referrer: browsers would then send
+# "Origin: null" on form posts, which the app's cross-site check refuses.
 seo.monetizebrands.com {
-	basic_auth {
-		stepan REPLACE_WITH_HASH
-	}
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:3411
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
-		Referrer-Policy no-referrer
+		Referrer-Policy same-origin
 		-Server
 	}
 }

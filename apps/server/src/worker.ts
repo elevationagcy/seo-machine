@@ -1,13 +1,12 @@
 /** Worker process entry point (docker service "worker"). */
 import { describeConfig, loadConfig } from "./config.js";
-import { createDb } from "./db/client.js";
-import { runMigrations } from "./db/migrate.js";
+import { createDb, scoped } from "./db/client.js";
+import { Alerter } from "./alerts.js";
 import { startWorker } from "./jobs/queue.js";
 import { checkModels } from "./llm/openrouter.js";
 
 const cfg = loadConfig();
 console.log("[worker] config", JSON.stringify(describeConfig(cfg)));
-await runMigrations(cfg.databaseUrl);
 const { pool } = createDb(cfg.databaseUrl, cfg.worker.concurrency * 2 + 4);
 
 if (cfg.llm.mode === "live") {
@@ -19,7 +18,7 @@ if (cfg.llm.mode === "live") {
   }).catch(() => {});
 }
 
-const handle = await startWorker(cfg, pool);
+const handle = await startWorker(cfg, pool, { alerter: new Alerter(cfg, scoped(pool, "all")) });
 console.log(`[worker] ready, concurrency ${cfg.worker.concurrency}`);
 
 // On shutdown, exit without pausing anything: running jobs keep their checkpoints and the

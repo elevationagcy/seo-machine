@@ -30,6 +30,20 @@ export interface Config {
     maxRetries: number;
   };
   worker: { concurrency: number };
+  /** MASTER_KEY: wraps every stored secret (envelope encryption). Required by the api and worker. */
+  masterKey: string | null;
+  alerts: {
+    telegramToken: string | null; telegramChatId: string | null;
+    resendKey: string | null; smtpUrl: string | null;
+    emailFrom: string | null; emailTo: string | null;
+    /** tests only */ telegramBase?: string; resendBase?: string;
+  };
+  backup: {
+    endpoint: string | null; region: string; bucket: string | null; keyId: string | null; secret: string | null;
+    prefix: string; localDir: string; keepDays: number; keepLocalDays: number;
+  };
+  healthchecksUrl: string | null;
+  timezone: string;
   owner: any;
 }
 
@@ -74,6 +88,30 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       maxRetries: 3,
     },
     worker: { concurrency: Number(env.WORKER_CONCURRENCY ?? owner?.worker?.concurrency ?? 2) },
+    masterKey: env.MASTER_KEY || null,
+    alerts: {
+      telegramToken: env.TELEGRAM_BOT_TOKEN || null,
+      telegramChatId: env.TELEGRAM_CHAT_ID || (isTodo(owner?.alerts?.telegram_chat_id) ? null : owner?.alerts?.telegram_chat_id ? String(owner.alerts.telegram_chat_id) : null),
+      resendKey: env.RESEND_API_KEY || null,
+      smtpUrl: env.SMTP_URL || null,
+      emailFrom: env.ALERT_EMAIL_FROM || null,
+      emailTo: env.ALERT_EMAIL_TO || (isTodo(owner?.alerts?.email_to) ? null : owner?.alerts?.email_to ?? null),
+      telegramBase: env.TELEGRAM_API_BASE || undefined,
+      resendBase: env.RESEND_API_BASE || undefined,
+    },
+    backup: {
+      endpoint: env.BACKUP_S3_ENDPOINT || null,
+      region: env.BACKUP_S3_REGION || "us-west-004",
+      bucket: env.BACKUP_S3_BUCKET || (isTodo(owner?.backup_bucket?.bucket) ? null : owner?.backup_bucket?.bucket ?? null),
+      keyId: env.BACKUP_S3_KEY_ID || null,
+      secret: env.BACKUP_S3_SECRET || null,
+      prefix: (env.BACKUP_S3_PREFIX || "seo-machine/").replace(/^\/+/, ""),
+      localDir: env.BACKUP_LOCAL_DIR || "/backups",
+      keepDays: 30,
+      keepLocalDays: 7,
+    },
+    healthchecksUrl: env.HEALTHCHECKS_URL || null,
+    timezone: owner?.timezone && !isTodo(owner.timezone) ? String(owner.timezone) : "America/Los_Angeles",
     owner,
   };
 }
@@ -85,5 +123,9 @@ export function describeConfig(c: Config): Record<string, unknown> {
     databaseUrl: redactUrl(c.databaseUrl), redisUrl: redactUrl(c.redisUrl), api: `${c.apiHost}:${c.apiPort}`,
     llmMode: c.llm.mode, openrouterKey: c.llm.openrouterKey ? "set" : "missing", models: c.llm.models,
     reasoningEffort: c.llm.reasoningEffort, workerConcurrency: c.worker.concurrency,
+    masterKey: c.masterKey ? "set" : "missing",
+    alerts: { telegram: c.alerts.telegramToken && c.alerts.telegramChatId ? "set" : "missing", email: (c.alerts.resendKey || c.alerts.smtpUrl) && c.alerts.emailTo ? "set" : "missing" },
+    backupOffsite: c.backup.endpoint && c.backup.bucket && c.backup.keyId && c.backup.secret ? `${c.backup.bucket} @ ${c.backup.endpoint}` : "not configured",
+    healthchecks: c.healthchecksUrl ? "set" : "missing",
   };
 }

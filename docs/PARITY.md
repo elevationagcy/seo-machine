@@ -1,10 +1,10 @@
-# Test parity: legacy v2 checks on the server (Phase 1a)
+# Test parity: legacy v2 checks on the server (Phase 1b: sign-in, row-level security and all checks on)
 
-Every check the v2 test suites make, run **unchanged** (no legacy test file edited) against the server: the server-built page served by the real API over HTTP, with the background worker (v2 MockLLM), Postgres 16 and Redis. Each suite starts from an empty database. Baseline: the same suites against the original artifact page, all passing.
+Every check the v2 test suites make, run **unchanged** (no legacy test file edited) against the server: the server-built page served by the real API over HTTP, with the background worker (v2 MockLLM), Postgres 16 and Redis. Each suite starts from an empty database. Since Phase 1b the suites reach the signed-in API through a test-only proxy that adds an owner's session cookie (D-029). Baseline: the same suites against the original artifact page, all passing.
 
 How to reproduce: `node --import tsx apps/server/test/legacy-on-server.ts` then `python3 scripts/parity_table.py`. Raw logs: `docs/parity/`.
 
-**897 checks: 867 ported (pass unchanged), 24 replaced (tested another way, named below), 6 retired (deliberately gone), 0 unexplained.**
+**897 checks: 868 ported (pass unchanged), 23 replaced (tested another way, named below), 6 retired (deliberately gone), 0 unexplained.**
 
 Note on the count: the Phase 0 documents said 763 checks. That figure came from an earlier mix of screen sizes. Running every suite at every size it supports (the two end-to-end suites at 1280 and 375 px, light and dark) gives the total above; this table is the authoritative count from now on.
 
@@ -21,7 +21,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_e2e_mock-375-light | 67 | 66 | 1 | 0 | 0 |
 | test_e2e_mock-1280-dark | 67 | 66 | 1 | 0 | 0 |
 | test_e2e_mock-375-dark | 67 | 66 | 1 | 0 | 0 |
-| test_e2e_v2-1280-light | 90 | 88 | 2 | 0 | 0 |
+| test_e2e_v2-1280-light | 90 | 89 | 1 | 0 | 0 |
 | test_e2e_v2-375-light | 93 | 92 | 1 | 0 | 0 |
 | test_e2e_v2-1280-dark | 90 | 89 | 1 | 0 | 0 |
 | test_e2e_v2-375-dark | 93 | 92 | 1 | 0 | 0 |
@@ -29,8 +29,8 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 ## Also tested in Node, outside the browser
 
 - `packages/kernel/test/golden.test.ts` (23 tests): the nine v2 core files run verbatim on the server; more than 150 cases of lint, scoring, distinctness, CSV parsing, the instant audit, extraction, results, diff and every prompt give identical output in Node and in the original page in Chromium; scoring reproduces the stored overall score and status of all 12 production assets; the full pipeline gives identical assets in 7 job modes.
-- `apps/server/test/*.test.ts`: OpenRouter client (14), database, import, documents and jobs (16, including resume after `kill -9`).
-- `apps/web/test/e2e.test.ts` (6): the acceptance test (queue in the UI, close the browser, power loss mid-job, job finishes) and Stop/Resume from the Run screen.
+- `apps/server/test/*.test.ts` (98): OpenRouter client, data and jobs (including resume after `kill -9`), database isolation and the append-only audit log, sign-in and 2FA, roles, budgets, alerts, encrypted credentials, backups and restore, scheduler, calibration.
+- `apps/web/test/e2e.test.ts` (7): signing in through the real pages with a 2FA code, the Phase 1a acceptance test (queue in the UI, close the browser, power loss mid-job, job finishes), Stop/Resume, and sign-out.
 
 ## Every check
 
@@ -90,7 +90,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_units | 52 | client form: editing a page title keeps its h1 and purpose | Ported |  |
 | test_units | 53 | same-intent signature | Ported |  |
 | test_units | 54 | distinctness: city/service swap scores 1, unrelated text 0 | Ported |  |
-| test_units | 55 | no console errors | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 3 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_units | 55 | no console errors | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 4 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_units_v2 | 1 | extract: title 'Meta Ads Agency in Los Angeles \| Monetize Brands' | Ported |  |
 | test_units_v2 | 2 | extract: meta description (case-insensitive name) | Ported |  |
 | test_units_v2 | 3 | extract: canonical | Ported |  |
@@ -187,7 +187,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_units_v2 | 94 | lint: v1 call shape (type id string) still works | Ported |  |
 | test_units_v2 | 95 | checklist: KB.audit parsed into items 35/9 | Ported |  |
 | test_units_v2 | 96 | checklist: noindex, duplicate titles, meta, alt, schema pre-filled from snapshots | Ported |  |
-| test_units_v2 | 97 | no console errors / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 3 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_units_v2 | 97 | no console errors / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 4 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_null_caps | 1 | null-light-1280: footer shows localStorage store | Retired | With no host database v2 kept work in localStorage. The server always stores in Postgres and never falls back to one browser (build.mjs patch 2); the page shows 'Saved to shared workspace'. |
 | test_null_caps | 2 | null-light-1280: footer shows AI unavailable | Ported |  |
 | test_null_caps | 3 | null-light-1280: client created and in switcher | Ported |  |
@@ -202,7 +202,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_null_caps | 12 | null-light-1280: view playbook renders | Ported |  |
 | test_null_caps | 13 | null-light-1280: view settings renders | Ported |  |
 | test_null_caps | 14 | null-light-1280: client persisted after reload | Ported |  |
-| test_null_caps | 15 | null-light-1280: zero console errors / native dialogs / network requests | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 8 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_null_caps | 15 | null-light-1280: zero console errors / native dialogs / network requests | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 10 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_null_caps | 16 | null-light-390: footer shows localStorage store | Retired | With no host database v2 kept work in localStorage. The server always stores in Postgres and never falls back to one browser (build.mjs patch 2); the page shows 'Saved to shared workspace'. |
 | test_null_caps | 17 | null-light-390: footer shows AI unavailable | Ported |  |
 | test_null_caps | 18 | null-light-390: client created and in switcher | Ported |  |
@@ -217,7 +217,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_null_caps | 27 | null-light-390: view playbook renders | Ported |  |
 | test_null_caps | 28 | null-light-390: view settings renders | Ported |  |
 | test_null_caps | 29 | null-light-390: client persisted after reload | Ported |  |
-| test_null_caps | 30 | null-light-390: zero console errors / native dialogs / network requests | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 8 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_null_caps | 30 | null-light-390: zero console errors / native dialogs / network requests | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 10 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_null_caps | 31 | null-dark-1280: footer shows localStorage store | Retired | With no host database v2 kept work in localStorage. The server always stores in Postgres and never falls back to one browser (build.mjs patch 2); the page shows 'Saved to shared workspace'. |
 | test_null_caps | 32 | null-dark-1280: footer shows AI unavailable | Ported |  |
 | test_null_caps | 33 | null-dark-1280: client created and in switcher | Ported |  |
@@ -232,7 +232,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_null_caps | 42 | null-dark-1280: view playbook renders | Ported |  |
 | test_null_caps | 43 | null-dark-1280: view settings renders | Ported |  |
 | test_null_caps | 44 | null-dark-1280: client persisted after reload | Ported |  |
-| test_null_caps | 45 | null-dark-1280: zero console errors / native dialogs / network requests | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 8 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_null_caps | 45 | null-dark-1280: zero console errors / native dialogs / network requests | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 10 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_null_caps | 46 | null-dark-390: footer shows localStorage store | Retired | With no host database v2 kept work in localStorage. The server always stores in Postgres and never falls back to one browser (build.mjs patch 2); the page shows 'Saved to shared workspace'. |
 | test_null_caps | 47 | null-dark-390: footer shows AI unavailable | Ported |  |
 | test_null_caps | 48 | null-dark-390: client created and in switcher | Ported |  |
@@ -247,7 +247,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_null_caps | 57 | null-dark-390: view playbook renders | Ported |  |
 | test_null_caps | 58 | null-dark-390: view settings renders | Ported |  |
 | test_null_caps | 59 | null-dark-390: client persisted after reload | Ported |  |
-| test_null_caps | 60 | null-dark-390: zero console errors / native dialogs / network requests | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 8 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_null_caps | 60 | null-dark-390: zero console errors / native dialogs / network requests | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 10 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_null_caps | 61 | no page-level horizontal overflow in any screenshot | Ported |  |
 | test_fake_caps | 1 | db store active in footer | Ported |  |
 | test_fake_caps | 2 | empty db shows friendly empty state | Ported |  |
@@ -364,7 +364,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_e2e_mock-1280-light | 63 | asset deleted via in-page confirm | Ported |  |
 | test_e2e_mock-1280-light | 64 | house banned list saved to settings/house | Ported |  |
 | test_e2e_mock-1280-light | 65 | assets persist after reload | Ported |  |
-| test_e2e_mock-1280-light | 66 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 90 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_e2e_mock-1280-light | 66 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 94 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_e2e_mock-1280-light | 67 | no page-level horizontal overflow in any screenshot | Ported |  |
 | test_e2e_mock-375-light | 1 | mock mode active | Ported |  |
 | test_e2e_mock-375-light | 2 | import preview table shown | Ported |  |
@@ -431,7 +431,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_e2e_mock-375-light | 63 | asset deleted via in-page confirm | Ported |  |
 | test_e2e_mock-375-light | 64 | house banned list saved to settings/house | Ported |  |
 | test_e2e_mock-375-light | 65 | assets persist after reload | Ported |  |
-| test_e2e_mock-375-light | 66 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 90 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_e2e_mock-375-light | 66 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 94 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_e2e_mock-375-light | 67 | no page-level horizontal overflow in any screenshot | Ported |  |
 | test_e2e_mock-1280-dark | 1 | mock mode active | Ported |  |
 | test_e2e_mock-1280-dark | 2 | import preview table shown | Ported |  |
@@ -498,7 +498,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_e2e_mock-1280-dark | 63 | asset deleted via in-page confirm | Ported |  |
 | test_e2e_mock-1280-dark | 64 | house banned list saved to settings/house | Ported |  |
 | test_e2e_mock-1280-dark | 65 | assets persist after reload | Ported |  |
-| test_e2e_mock-1280-dark | 66 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 90 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_e2e_mock-1280-dark | 66 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 94 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_e2e_mock-1280-dark | 67 | no page-level horizontal overflow in any screenshot | Ported |  |
 | test_e2e_mock-375-dark | 1 | mock mode active | Ported |  |
 | test_e2e_mock-375-dark | 2 | import preview table shown | Ported |  |
@@ -565,7 +565,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_e2e_mock-375-dark | 63 | asset deleted via in-page confirm | Ported |  |
 | test_e2e_mock-375-dark | 64 | house banned list saved to settings/house | Ported |  |
 | test_e2e_mock-375-dark | 65 | assets persist after reload | Ported |  |
-| test_e2e_mock-375-dark | 66 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 90 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_e2e_mock-375-dark | 66 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 94 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_e2e_mock-375-dark | 67 | no page-level horizontal overflow in any screenshot | Ported |  |
 | test_e2e_v2-1280-light | 1 | client imported | Ported |  |
 | test_e2e_v2-1280-light | 2 | site pages: the cannot-open-websites note | Ported |  |
@@ -590,7 +590,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_e2e_v2-1280-light | 21 | paste-text snapshot saved | Ported |  |
 | test_e2e_v2-1280-light | 22 | new-page decision requires a reason | Ported |  |
 | test_e2e_v2-1280-light | 23 | new-page reason stored | Ported |  |
-| test_e2e_v2-1280-light | 24 | run: improve pipeline steps shown 'Brief\nReview existing page\nRewrite\nReview 1 (running)\nRevise 1\nReview 2\nRevise 2\nReview 3\nRevise  | Replaced | Timing: the suite reads the step list 0.5 s after pressing Start. On the server the job starts in the worker and its steps reach the page by polling, usually within that time but not always (this check passed in the other screen sizes of the same run). The steps themselves are checked once the job is visible: later checks in this suite (improve asset Before/After) and e2e.test.ts. |
+| test_e2e_v2-1280-light | 24 | run: improve pipeline steps shown 'Brief\nReview existing page\nRewrite\nReview 1 (running)\nRevise 1\nReview 2\nRevise 2\nReview 3\nRevise  | Ported |  |
 | test_e2e_v2-1280-light | 25 | improve asset: kind, sourcePageId, sourceSnapshotAt | Ported |  |
 | test_e2e_v2-1280-light | 26 | improve asset: Before = existing page review 5.2, After 9.2 | Ported |  |
 | test_e2e_v2-1280-light | 27 | improve: slug kept; change listed as a 301 recommendation, not applied | Ported |  |
@@ -655,7 +655,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_e2e_v2-1280-light | 86 | batch export: JSON, Markdown, CSV manifest | Ported |  |
 | test_e2e_v2-1280-light | 87 | batch export: CSV manifest header | Ported |  |
 | test_e2e_v2-1280-light | 88 | pages and metrics persist after reload | Ported |  |
-| test_e2e_v2-1280-light | 89 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 121 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_e2e_v2-1280-light | 89 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 129 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_e2e_v2-1280-light | 90 | no page-level horizontal overflow | Ported |  |
 | test_e2e_v2-375-light | 1 | client imported | Ported |  |
 | test_e2e_v2-375-light | 2 | site pages: the cannot-open-websites note | Ported |  |
@@ -748,7 +748,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_e2e_v2-375-light | 89 | 390: menu opens | Ported |  |
 | test_e2e_v2-375-light | 90 | 390: menu closes after navigating | Ported |  |
 | test_e2e_v2-375-light | 91 | pages and metrics persist after reload | Ported |  |
-| test_e2e_v2-375-light | 92 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 122 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_e2e_v2-375-light | 92 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 130 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_e2e_v2-375-light | 93 | no page-level horizontal overflow | Ported |  |
 | test_e2e_v2-1280-dark | 1 | client imported | Ported |  |
 | test_e2e_v2-1280-dark | 2 | site pages: the cannot-open-websites note | Ported |  |
@@ -838,7 +838,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_e2e_v2-1280-dark | 86 | batch export: JSON, Markdown, CSV manifest | Ported |  |
 | test_e2e_v2-1280-dark | 87 | batch export: CSV manifest header | Ported |  |
 | test_e2e_v2-1280-dark | 88 | pages and metrics persist after reload | Ported |  |
-| test_e2e_v2-1280-dark | 89 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 123 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_e2e_v2-1280-dark | 89 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 128 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_e2e_v2-1280-dark | 90 | no page-level horizontal overflow | Ported |  |
 | test_e2e_v2-375-dark | 1 | client imported | Ported |  |
 | test_e2e_v2-375-dark | 2 | site pages: the cannot-open-websites note | Ported |  |
@@ -931,5 +931,5 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_e2e_v2-375-dark | 89 | 390: menu opens | Ported |  |
 | test_e2e_v2-375-dark | 90 | 390: menu closes after navigating | Ported |  |
 | test_e2e_v2-375-dark | 91 | pages and metrics persist after reload | Ported |  |
-| test_e2e_v2-375-dark | 92 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 122 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_e2e_v2-375-dark | 92 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 130 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_e2e_v2-375-dark | 93 | no page-level horizontal overflow | Ported |  |

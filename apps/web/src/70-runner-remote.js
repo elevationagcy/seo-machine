@@ -18,7 +18,13 @@ const Runner = (() => {
 
   function apiError(what, e) { console.warn("[runner]", what, e); toast(what + ": " + ((e && e.message) || "server error"), "err"); }
 
+  // An answer to a poll that started before the last Start/Stop/queue action describes the
+  // queue as it was before that action; applying it would undo what the page just showed.
+  let lastAction = 0;
+  const acted = () => { lastAction = Date.now(); };
+
   S.onState((st) => {
+    if (st.__startedAt && st.__startedAt < lastAction) return;
     const fromServer = (st.jobs || []).filter((j) => !removedIds.has(j.id));
     const ids = new Set(fromServer.map((j) => j.id));
     for (const id of Array.from(pendingIds)) if (ids.has(id)) pendingIds.delete(id);
@@ -44,7 +50,7 @@ const Runner = (() => {
 
   function enqueue(spec) {
     const job = Object.assign({ id: uid("job_"), status: "waiting", mode: "new", createdAt: nowIso(), ctx: null, error: "" }, spec);
-    R.jobs.push(job); pendingIds.add(job.id);
+    acted(); R.jobs.push(job); pendingIds.add(job.id);
     changed();
     S.api("POST", "/api/jobs", Object.assign({}, job, { mock: !!caps.mock }))
       .then(() => S.poll(), (e) => { pendingIds.delete(job.id); R.jobs = R.jobs.filter((x) => x.id !== job.id); apiError("Could not queue \"" + (job.keyword || "job") + "\"", e); changed(); });
@@ -53,7 +59,7 @@ const Runner = (() => {
   function removeJob(id) {
     const j = R.jobs.find((x) => x.id === id);
     if (!j || j.status === "running") return;
-    R.jobs = R.jobs.filter((x) => x.id !== id); removedIds.add(id);
+    acted(); R.jobs = R.jobs.filter((x) => x.id !== id); removedIds.add(id);
     if (R.current === j) R.current = null;
     changed();
     S.api("DELETE", "/api/jobs/" + encodeURIComponent(id)).then(() => S.poll(), (e) => apiError("Could not remove the job", e)).finally(() => setTimeout(() => removedIds.delete(id), 10000));
@@ -79,7 +85,7 @@ const Runner = (() => {
   async function start() {
     if (R.state === "running") return;
     if (!AI.available) { toast(aiDisabledReason(), "err"); return; }
-    R.state = "running"; R.pauseReason = ""; R.pauseMessage = ""; changed();
+    acted(); R.state = "running"; R.pauseReason = ""; R.pauseMessage = ""; changed();
     const body = {};
     if (caps.mock) {
       // v2 mock test flags (window.__MOCK_*__) go to the worker's mock, which runs the jobs now.
@@ -90,10 +96,12 @@ const Runner = (() => {
       if (window.__MOCK_RATE_LIMIT_ONCE__) window.__MOCK_RATE_LIMIT_ONCE__ = false;
     }
     try { await S.api("POST", "/api/runner/start", body); } catch (e) { apiError("Could not start the queue", e); }
+    acted(); // the start is now on the server: only answers from polls begun after this count
     S.poll(); setTimeout(S.poll, 350); setTimeout(S.poll, 700);
   }
   function stop() {
-    S.api("POST", "/api/runner/stop").then(() => { S.poll(); setTimeout(S.poll, 400); }, (e) => apiError("Could not stop the queue", e));
+    acted();
+    S.api("POST", "/api/runner/stop").then(() => { acted(); S.poll(); setTimeout(S.poll, 400); }, (e) => apiError("Could not stop the queue", e));
     changed();
   }
 

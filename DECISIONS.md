@@ -97,3 +97,84 @@ Owner decision, 16 Dec 2026. Both stay in `owner.yaml` with `status: dormant`. N
 
 ### D-019 One-command install instead of a manual runbook
 Owner request, 16 Dec 2026: the manual deploy steps were too long. `deploy/install.sh` does steps 2 to 5 itself: secrets file with generated passwords, containers, data import, Caddy site with validation and automatic rollback, and before/after portal checks. It's safe to run again. The owner types only two things, and only into the server's terminal: the OpenRouter key and the site password. The manual steps stay in `RUNBOOK.md` as reference.
+
+## Phase 1b
+
+### D-020 Database roles and row-level security
+- **Three roles.** `seo` (database owner) is used only by the one-shot `migrate` service and by restores. `seo_app` runs api, worker and scheduler; it isn't a superuser, can't bypass row-level security, and may only INSERT and SELECT on `audit_log`. `seo_backup` is read-only (`default_transaction_read_only`) with BYPASSRLS, so `pg_dump` sees every client.
+- **Isolation in Postgres.** Every client table has a row-level security policy (migration 0003). A connection sees and writes only the clients in its scope:
+  - a user's assigned clients (owners: all);
+  - one client for a running job;
+  - all for system tasks.
+
+  With no scope it sees nothing (fails closed). `ScopedPool` sets the scope when a connection is checked out and clears it before the connection goes back, so it can't leak (tested).
+- **Deviation from the build prompt.** Section 4 says the api is "the only service with database credentials". Because Postgres is the source of truth for the queue (D-015), the worker and scheduler connect too, as `seo_app` with the same restrictions. The owner password is held only by `migrate`.
+
+### D-021 Sign-in: email + password + TOTP, three roles
+- **Passwords and 2FA.** Passwords are hashed with scrypt (N=2^17, OWASP minimum) and must be 12+ characters. 2FA is TOTP (RFC 6238, verified against the RFC's test vectors), and a code can't be reused. There are 10 single-use recovery codes, stored only as hashes. The TOTP secret is stored envelope-encrypted.
+- **Sessions.** After the password, a session lasts 10 minutes for the 2FA step; 2FA then issues a new token. Sessions end after 7 days unused or 30 days total. Cookies are HttpOnly, SameSite=Strict, and Secure behind Caddy.
+- **Cross-site protection.** Every state-changing request must carry an Origin (or Referer) from the site itself.
+- **Rate limits.** 5 failed tries per account and 20 per IP in 15 minutes. An unknown email and a wrong password get identical answers.
+- **Roles.**
+  - Owner: everything.
+  - Editor: drafts and runs jobs for assigned clients. Can't add or delete clients, change house settings, budgets or people.
+  - Viewer: read only.
+- **Owner safeguards.** Owner changes (people, budgets) need a 2FA code within the last 12 hours, the same freshness rule as the publish gate. There must always be one active owner.
+- **New people.** They get a temporary password, which the owner passes on in person or by phone. They must replace it and set up 2FA at first sign-in.
+- **Lost phone.** Use a recovery code. If none is left, run the break-glass `cli.js reset-2fa <email>` from the server shell (audited).
+- **Caddy.** The interim Caddy password from Phase 1a is removed by `install.sh`.
+
+### D-022 Envelope encryption for stored secrets
+- **How it works.** Each secret gets its own random AES-256-GCM data key, which is wrapped with `MASTER_KEY`. The row's context (for example `credential:<id>`) is bound in as associated data, so a sealed value can't be moved to another row.
+- **Rotation.** `cli.js rotate-master-key` rewraps every data key without decrypting the data.
+- **Backups.** They are encrypted with a key derived from `MASTER_KEY` (HKDF), so the owner's offline copy of `MASTER_KEY` is required to restore. `install.sh` shows it once and waits for "SAVED".
+
+### D-023 Backups: nightly, encrypted, offsite, tested restore
+- **What runs.** `pg_dump` (custom format) runs as `seo_backup` at 03:15 Los Angeles time. The output is encrypted in 1 MiB authenticated chunks, so tampering or truncation is detected, then uploaded to an S3-compatible bucket.
+- **Retention.** Offsite copies are kept 30 days and local copies 7 days.
+- **Provider.** Backblaze B2 is recommended (cheapest for small dumps). The owner creates the bucket and key.
+- **B2 compatibility.** The AWS SDK's newer automatic checksums are switched off (`WHEN_REQUIRED`) because B2 rejects those headers. The test bucket stand-in rejects them the same way.
+- **Restore test.** `deploy/restore.sh` restores the newest offsite backup into a scratch database and compares every table count with the backup's record. It never touches the live database.
+- **Missing bucket.** Until a bucket is set up, backups are local only, and the owner is alerted weekly.
+
+### D-024 Alerts: Telegram and email, deduplicated
+- **Channels.** Alerts go out by Telegram (Bot API `sendMessage`) and by email, through Resend or any SMTP server.
+- **Deduplication.** Each alert has a dedupe key and a quiet period, so one problem sends one alert. A failing channel never stops the job or task that raised the alert.
+- **Types sent now.** Job errors, budget 80% and 100%, a job paused by its budget, OpenRouter key or credit problems, and backup failures or local-only backups.
+- **Missed heartbeat.** Healthchecks.io sends this itself when the scheduler's 5-minute ping stops.
+- **Later phases.** Circuit-breaker and publish-mismatch alerts arrive with Phase 4.
+
+### D-025 Budgets
+- **Limits.** Monthly total, per client per month, and per job. Starting values come from `owner.yaml` ($150 / $50 / $1.50); the owner changes them on the Account page (fresh 2FA, audited).
+- **When they're checked.** Before each live call and before a job starts. One call can overshoot by its own cost, at most a few cents.
+- **What happens at a limit.** Reaching one pauses the job and the queue with the reason; it doesn't fail them.
+- **Alerts.** At 80% and at 100%, once per budget per month.
+- **Rules.** Months follow Los Angeles time. Mock jobs are never limited.
+
+### D-026 Calibration uses the pipeline's own reviewer code
+- **The tool.** `calibrate.js` re-reviews the stored final version of each scored asset and compares the new overall with the stored one. Nothing is written to the assets.
+- **Same code as the pipeline.** It uses the pipeline's reviewer prompt, validator, normaliser and scoring. The validator and normaliser live inside the Runner's closure, so they're evaluated from the verbatim v2 source text (`reviewHelpers` in the kernel), not copied.
+- **Cost.** About $0.50 for the 12 assets, shown before it asks to go ahead.
+- **When it runs.** The owner runs it once after the install; it needs the live key.
+
+### D-027 Scheduler: its own small service, slot-deduplicated
+- **What runs.** A `scheduler` service runs the heartbeat (every 5 minutes), the backup (03:15) and the purge (04:00: prompts and outputs older than 90 days, expired sessions).
+- **No double runs.** Each run claims a (task, slot) row, so a restart can't run a task twice. A run missed while the server was down happens when it comes back that day.
+- **Manual backups.** "Back up now" on the Account page reaches it over Redis.
+
+### D-028 Referrer-Policy is same-origin, not no-referrer
+With `no-referrer`, browsers send `Origin: null` on form posts, which the cross-site check (D-021) must refuse. `same-origin` keeps the Origin header and still sends nothing to other sites. The setting is changed in both the app and the Caddy site file.
+
+### D-029 Legacy suites behind sign-in (test harness only)
+The unchanged v2 suites can't sign in. `legacy-on-server.ts` therefore puts a local proxy in front of the API that adds an owner's session cookie. The API runs with every check on (session, origin, row-level security). The proxy exists only in test code.
+
+### D-030 Fixes from the independent security review (Phase 1b)
+A separate agent reviewed the Phase 1b code without seeing how it was built. Each fix below has a test.
+- **(High) Viewer write through an encoded path.** A viewer could write through a percent-encoded path such as `/%61pi/jobs`: the router decodes it, but the read-only check looked at the raw URL. Access checks now use the decoded path and the matched route.
+- **(High) Temporary passwords in URLs.** They were put in a redirect URL, so they reached request logs and browser history. They are now shown once, in the response page (`Cache-Control: no-store`), never in a URL.
+- **(Medium) No limit on owner step-up checks.** The owner's step-up 2FA check had no rate limit. Now 5 wrong codes in 15 minutes ends the session, as on the sign-in page.
+- **(Medium) Editors and the shared queue.** Editors could start or stop the shared queue while other clients' jobs were in it, and saw those clients' pause messages. An editor may now control the queue only while every unfinished job is theirs, and sees a neutral pause message otherwise.
+- **(Low) Authentication tag length.** It is enforced at 16 bytes when decrypting stored secrets and backups.
+- **(Low) Client existence leak.** A job for a client the user can't see now returns "not found" before any dormant or budget check, so other clients' existence and spend aren't revealed.
+- **(Low) Backup password visible in `ps`.** The backup role's password was on `pg_dump`'s command line; it's now passed in the environment.
+- **(Low, reduced) Browser AI endpoint.** It now accepts only a plain prompt string with one of the two v2 openings, so no message lists. Text after the opening is still free-form; spend is capped by the budgets and every call is audited. Fully server-built prompts come when the UI is redesigned.

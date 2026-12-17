@@ -2,7 +2,7 @@
 
 How to operate the SEO Asset Machine. Written for the owner. Each phase adds sections; nothing here assumes engineering experience.
 
-**Phase 0 and Phase 1a sections are below.** Dashboard, alerts, restore, credential rotation, adding clients and sites, resuming a domain and offboarding are added in Phases 1b to 4, as each becomes real.
+**Phase 0, 1a and 1b sections are below.** Dashboard, adding clients and sites, resuming a domain and offboarding are added in later phases, as each becomes real.
 
 ---
 
@@ -53,7 +53,7 @@ Open https://portal.monetizebrands.com in a browser. You should see the "Client 
 
 ---
 
-## Deploying Phase 1a: the quick way (recommended)
+## Installing or updating: the quick way (recommended)
 
 One paste into Terminal on your Mac. Put `seo-machine.zip` (from the build chat) in your Downloads folder first.
 
@@ -62,14 +62,15 @@ scp ~/Downloads/seo-machine.zip root@186.242.209.46:/root/ && ssh -t root@186.24
 ```
 
 - It asks for the **server password** twice (once to copy the file, once to log in).
-- Then it asks for your **OpenRouter key**. Paste it; nothing shows as you type, which is normal.
-- Then it asks you to choose a **password for seo.monetizebrands.com**, twice.
-- Everything else is automatic and takes about 5 minutes the first time. It ends with "Done." Open https://seo.monetizebrands.com and sign in as `stepan`.
+- **First time only:** it shows a **master key** once. Write it down or print it and keep it offline, then type `SAVED`. Without it, backups can't be restored.
+- It asks for your **OpenRouter key** (hidden as you type, which is normal), unless one is already saved.
+- **First time only:** it offers to set up alerts, the backup bucket and monitoring. Answer `n` to skip any of them; each can be done later (sections below).
+- If no owner account exists yet, it asks you to **choose your password** for seo.monetizebrands.com (12+ characters).
+- Everything else is automatic and takes about 5 minutes the first time. It ends with "Done." Open https://seo.monetizebrands.com, sign in, and scan the QR code with an authenticator app (section "Signing in").
 
 If anything goes wrong it stops with a red **STOPPED** line and undoes its Caddy change by itself; send that screen to the build chat. It checks the portal before and after and never touches the portal's settings.
 
 **To update later** (new version from the build chat): the same command with the new zip. Your data, key and password are kept.
-**To change the site password:** `ssh -t root@186.242.209.46 'bash /opt/seo/seo-machine/deploy/install.sh --new-password'`.
 **To replace the OpenRouter key** (lost, leaked or rotated): first create a new key on openrouter.ai (Keys) and delete the old one there, then run `ssh -t root@186.242.209.46 'bash /opt/seo/seo-machine/deploy/install.sh --new-key'` and paste the new key.
 
 Then do the reboot test (step 6 below).
@@ -155,3 +156,104 @@ rm /etc/caddy/sites/seo.monetizebrands.com.caddy
 sed -i '\#^import /etc/caddy/sites/\*.caddy$#d' /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
 ```
+
+---
+
+## Signing in (Phase 1b)
+
+- Go to https://seo.monetizebrands.com and sign in with your email and password.
+- **First sign-in:** the page shows a QR code. Scan it with an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator, 1Password or Authy. Then type the 6-digit code.
+- **Recovery codes:** you then see 10 of them. Print them or put them in a password manager. Each one signs you in once if you lose your phone.
+- **Every later sign-in:** password, then the 6-digit code from the app.
+- **Owner changes need a fresh code:** adding people or changing budgets asks for a code if your last one was more than 12 hours ago.
+- **Account page:** use the **Account** link at the bottom of the app (or open /account). From there:
+  - change your password,
+  - make new recovery codes,
+  - sign out other devices.
+
+### Lost your phone
+1. On the code screen, type one of your recovery codes instead of the 6-digit code.
+2. To move 2FA to your new phone, or if no recovery codes are left, clear it from the server with the command below (written to the audit log). At your next sign-in you scan a new QR code.
+   ```bash
+   cd /opt/seo/seo-machine && docker compose --env-file /opt/seo/secrets.env exec api node apps/server/dist/cli.js reset-2fa stepan@monetizebrands.com
+   ```
+3. Forgot your password:
+   ```bash
+   docker compose --env-file /opt/seo/secrets.env exec api node apps/server/dist/cli.js set-password stepan@monetizebrands.com
+   ```
+
+### Adding people
+Go to the Account page, then People, then "Add a person". Pick a role and tick the clients they may work on.
+- **Editor:** writes, fact-checks and runs jobs for those clients.
+- **Viewer:** can only look.
+
+You get a temporary password. Give it to them in person or by phone, not by email. At first sign-in they choose their own password and set up 2FA. To take access away, use "Disable".
+
+## AI budgets
+
+Your spend this month, the projected month-end spend and the budgets are on the Account page.
+- **Starting budgets:** $150 a month in total, $50 per client per month, and $1.50 per job.
+- **Alerts:** at 80% of a budget, and at 100%.
+- **At 100%:** jobs that need AI pause (they don't fail). Raise the budget and press Resume, or wait for the new month.
+- **From the server:** `... exec api node apps/server/dist/cli.js budget` shows the same numbers.
+
+## Alerts (Telegram and email)
+
+Set up with `ssh -t root@186.242.209.46 'bash /opt/seo/seo-machine/deploy/install.sh --alerts'`. Press Enter to skip any item. Then send a test from the Account page, under Alerts.
+- **Telegram:**
+  1. In Telegram, open **@BotFather**, send `/newbot` and follow the steps. It gives you a **bot token**.
+  2. Send your new bot any message, such as "hi".
+  3. On your computer, open `https://api.telegram.org/bot<TOKEN>/getUpdates`, with your token in place of `<TOKEN>`. Find `"chat":{"id":123456789`. That number is your **chat id**.
+- **Email, option 1 (Resend):** create an account at resend.com and add the domain monetizebrands.com. Resend shows a few DNS records; add them where the domain's DNS is managed (Netlify). Then create an API key. Alerts can then come from, for example, `alerts@monetizebrands.com`.
+- **Email, option 2 (SMTP):** if your email is Google Workspace, create an app password for your account and use `smtps://you@monetizebrands.com:APP-PASSWORD@smtp.gmail.com:465`.
+- **What you'll get alerts for:**
+  - a job stopped with an error,
+  - a budget at 80% or reached,
+  - an OpenRouter key or credit problem,
+  - a failed backup,
+  - backups that are only on the server (no bucket yet).
+
+## Backups
+
+They run every night at 3:15 a.m. (Los Angeles time) and are encrypted with your master key. A copy stays on the server for 7 days, and the offsite bucket keeps 30 days. The Account page lists recent backups and has "Back up now".
+
+**Setting up the offsite bucket (Backblaze B2, recommended):**
+1. Create an account at backblaze.com, then go to B2 Cloud Storage and create a bucket. Make it **Private**, give it any name (for example `monetizebrands-seo-backups`), and turn **off** Object Lock.
+2. Go to Application Keys and add a key. Allow access to that bucket only, with **Read and Write**. Note the **keyID** and the **applicationKey**; the application key is shown once.
+3. The bucket's page shows its **Endpoint**, such as `s3.us-west-004.backblazeb2.com`. The region is the middle part (`us-west-004`).
+4. Run `ssh -t root@186.242.209.46 'bash /opt/seo/seo-machine/deploy/install.sh --backups'` and enter:
+   - the endpoint, starting with `https://`,
+   - the region,
+   - the bucket name,
+   - the keyID,
+   - the application key.
+5. On the Account page, press "Back up now". Then run the restore test below.
+
+**Restore test** (do it once after setup, and every few months). It downloads the newest offsite backup and restores it into a scratch database, never the live one. Then it checks every table:
+```bash
+ssh -t root@186.242.209.46 'bash /opt/seo/seo-machine/deploy/restore.sh'
+```
+It ends with "Restore OK". To test the copy on the server instead, add `--file /backups/<name>` (names are listed on the Account page).
+
+**The master key.** Backups and stored secrets are encrypted with it, so keep the copy you wrote down at install somewhere safe and offline. If the server is lost, restoring needs the backup and that key. To replace the key (for example if it may have been seen), ask the build chat. It's one command, `cli.js rotate-master-key`, with the new key in `NEW_MASTER_KEY`.
+
+## Monitoring
+
+- **Healthchecks.io (free):** it tells you if the scheduler stops.
+  1. Create an account, add a check, and set **Period 5 minutes** and **Grace 10 minutes**.
+  2. Copy its ping URL (`https://hc-ping.com/...`).
+  3. Run `install.sh --monitoring` and paste it.
+  4. In Healthchecks, under Integrations, add email and Telegram, so a missed ping reaches you.
+- **Uptime check (free):** in UptimeRobot (or Better Stack), add an HTTP(S) keyword monitor for `https://seo.monetizebrands.com/api/health` with the keyword `"ok":true`. This page is public and only says whether the database and queue are up.
+
+## Calibration check (run once, after install)
+
+This checks that the new reviewer model scores like v2. It re-reviews the 12 existing assets, costs about $0.50, and asks before spending. Nothing is changed.
+```bash
+cd /opt/seo/seo-machine && docker compose --env-file /opt/seo/secrets.env exec api node apps/server/dist/calibrate.js
+```
+Paste the report it prints into the build chat.
+
+## Audit log
+
+The Account page has an Audit log link (owner only). Every sign-in, change, job, alert and backup is recorded there. Nothing in it can be edited or deleted, not even by the database owner.

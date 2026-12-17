@@ -44,14 +44,13 @@ dataforseo:
   login: TODO(owner)                    # account email; the API password goes in secrets.env
 
 alerts:
-  telegram_chat_id: TODO(owner)         # created in Phase 1b with a bot we set up together
+  telegram_chat_id: TODO(owner)         # or TELEGRAM_CHAT_ID in secrets.env via install.sh --alerts (RUNBOOK, Alerts)
   email_to: stepan@monetizebrands.com   # owner-confirmed 16 Dec 2026 (D-010)
 
-backup_bucket:
-  provider: TODO(owner)                 # b2 or s3 (recommendation: Backblaze B2, cheapest for small nightly dumps)
-  bucket: TODO(owner)                   # keys go in secrets.env
+backup_bucket:                          # set with install.sh --backups (all values, incl. bucket name, go in secrets.env)
+  provider: b2                          # recommendation (D-023): Backblaze B2, cheapest for small nightly dumps; any S3-compatible bucket works
 
-healthchecks_url: TODO(owner)           # free Healthchecks.io check, created in Phase 1b
+# Healthchecks.io ping URL: set with install.sh --monitoring (kept in secrets.env, since anyone with it can ping)
 
 github:
   repo: elevationagcy/seo-machine       # owner-stated 14 Dec 2026; Claude's GitHub app has access (16 Dec 2026)

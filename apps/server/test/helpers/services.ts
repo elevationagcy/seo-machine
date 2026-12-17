@@ -10,6 +10,8 @@ import { join } from "node:path";
 import pg from "pg";
 
 const PG_BIN = "/usr/lib/postgresql/16/bin";
+export const TEST_APP_PASSWORD = "test-app-password";
+export const TEST_BACKUP_PASSWORD = "test-backup-password";
 const isRoot = typeof process.getuid === "function" && process.getuid() === 0;
 
 async function freePort(): Promise<number> {
@@ -18,14 +20,18 @@ async function freePort(): Promise<number> {
 const asPg = (cmd: string, args: string[]) => (isRoot ? ["runuser", ["-u", "postgres", "--", cmd, ...args]] as const : [cmd, args] as const);
 
 export interface Services {
-  databaseUrl: string; redisUrl: string; stop(): Promise<void>; resetDb(): Promise<void>;
+  /** owner (superuser) connection: migrations and test assertions only */
+  databaseUrl: string;
+  /** the app's own role (seo_app, row-level security applies); valid after runMigrations */
+  appUrl: string;
+  redisUrl: string; stop(): Promise<void>; resetDb(): Promise<void>;
   /** Simulated power loss: Postgres stopped in immediate mode (no clean shutdown), Redis killed (its data is lost: no persistence), both started again. */
   crashAndRestart(): Promise<void>;
 }
 
 export async function startServices(): Promise<Services> {
   if (process.env.TEST_DATABASE_URL && process.env.TEST_REDIS_URL) {
-    return { databaseUrl: process.env.TEST_DATABASE_URL, redisUrl: process.env.TEST_REDIS_URL, stop: async () => {}, resetDb: () => resetDb(process.env.TEST_DATABASE_URL!), crashAndRestart: async () => { throw new Error("not supported with external services"); } };
+    return { databaseUrl: process.env.TEST_DATABASE_URL, appUrl: process.env.TEST_APP_DATABASE_URL ?? "", redisUrl: process.env.TEST_REDIS_URL, stop: async () => {}, resetDb: () => resetDb(process.env.TEST_DATABASE_URL!), crashAndRestart: async () => { throw new Error("not supported with external services"); } };
   }
   const dir = mkdtempSync(join(tmpdir(), "seo-pg-"));
   chmodSync(dir, 0o777);
@@ -49,7 +55,7 @@ export async function startServices(): Promise<Services> {
   let redisProc: ChildProcess = startRedis();
   await new Promise((r) => setTimeout(r, 300));
   return {
-    databaseUrl, redisUrl: `redis://127.0.0.1:${rPort}`,
+    databaseUrl, appUrl: `postgres://seo_app:${TEST_APP_PASSWORD}@127.0.0.1:${pgPort}/postgres`, redisUrl: `redis://127.0.0.1:${rPort}`,
     resetDb: () => resetDb(databaseUrl),
     async crashAndRestart() {
       redisProc.kill("SIGKILL");
@@ -76,5 +82,9 @@ export async function startServices(): Promise<Services> {
 export async function resetDb(url: string): Promise<void> {
   const c = new pg.Client({ connectionString: url });
   await c.connect();
-  try { await c.query("DROP SCHEMA IF EXISTS public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; CREATE SCHEMA public;"); } finally { await c.end(); }
+  try {
+    await c.query("DROP SCHEMA IF EXISTS public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; CREATE SCHEMA public;");
+    await c.query("DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'seo_app') THEN EXECUTE 'DROP OWNED BY seo_app'; END IF; END $$;");
+    await c.query("DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'seo_backup') THEN EXECUTE 'DROP OWNED BY seo_backup'; END IF; END $$;");
+  } finally { await c.end(); }
 }

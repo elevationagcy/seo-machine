@@ -18,8 +18,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type pg from "pg";
 import { loadConfig } from "./config.js";
-import { createDb, withTx } from "./db/client.js";
-import { runMigrations } from "./db/migrate.js";
+import { createDb, scoped, withTx } from "./db/client.js";
 import { COLLECTIONS, putDocTx, type Collection } from "./repo/docs.js";
 
 export interface ImportReport { counts: Record<string, number>; expected: Record<string, number>; queuedReset: string[]; mismatches: string[]; ok: boolean }
@@ -96,8 +95,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const dirArg = args.includes("--dir") ? args[args.indexOf("--dir") + 1] : null;
   const dir = resolve(dirArg ?? (existsSync("legacy/data") ? "legacy/data" : "/app/legacy/data"));
   const cfg = loadConfig();
-  await runMigrations(cfg.databaseUrl);
-  const { pool } = createDb(cfg.databaseUrl, 2);
+  const { pool: raw } = createDb(cfg.databaseUrl, 2);
+  const pool = scoped(raw, "all");
   try {
     const rep = await importLegacy(pool, dir, { replace: args.includes("--replace"), dryRun: args.includes("--dry-run") });
     console.log(JSON.stringify(rep, null, 2));
@@ -105,5 +104,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   } catch (e: any) {
     console.error("[import] failed:", e.message);
     process.exitCode = 1;
-  } finally { await pool.end(); }
+  } finally { await raw.end(); }
 }

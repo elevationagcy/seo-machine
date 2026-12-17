@@ -133,8 +133,8 @@ PASS results: two URLs for one query -> possible cannibalisation [{'query': 'met
 PASS results: capped at 2,000 rows (and under 200 KB), top by impressions {'n': 1312, 'top': 2999, 'size': 186512}
 PASS diff: runs rebuild both sides [{'t': 'eq', 'text': 'the quick'}, {'t': 'del', 'text': 'brown'}, {'t': 'ins', 'text': 'red'}, {'t': 'eq', 'text': 'fox'}, {'t': 'del', 'text': 'jumps'}, {'t': 'ins', 'text': 'leaps'}, {'t': 'eq', 'text': 'over the lazy dog'}, {'t': 'ins', 'text': 'today'}]
 PASS diff: minimal word-level edits
-PASS diff: 5,000-word LCS keeps every surviving word {'mode': 'word', 'eq': 4514, 'del': 486, 'bLen': 4515, 'ms': 118.60000000009313}
-PASS diff: 5,000 words in 119 ms
+PASS diff: 5,000-word LCS keeps every surviving word {'mode': 'word', 'eq': 4514, 'del': 486, 'bLen': 4515, 'ms': 129.09999999962747}
+PASS diff: 5,000 words in 129 ms
 PASS diff: over 6,000 words falls back to paragraph level
 PASS changes: delimiter field parsed [{'area': 'title', 'before': 'Old', 'after': 'New', 'why': 'keyword first'}, {'area': 'meta', 'before': 'a', 'after': 'b', 'why': 'longer'}, {'area': 'body', 'before': 'x', 'after': 'y', 'why': 'z'}, {'area': 'links', 'before': '/old', 'after': '/services/new', 'why': 'recommended new slug, needs a 301 redirect'}]
 PASS changes: page computes title/meta/h1/headings fallback [{'area': 'title', 'before': 'A', 'after': 'B', 'why': 'x'}, {'area': 'h1', 'before': 'H', 'after': 'H2 new', 'why': '(changed; listed by the page, no reason given)', 'computed': True}, {'area': 'headings', 'before': 'One', 'after': 'One\nTwo', 'why': '(changed; listed by the page, no reason given)', 'computed': True}]
@@ -160,7 +160,7 @@ PASS lint: v1 call shape (type id string) still works
 {'n': 35, 'sections': 9, 'au': {'crawl-screaming-frog-free-up-to-500-urls-200-noindex-pages-confirm-each-should-be-excluded': 'fail', 'audit-template-pass-status-200-indexable-pages-only-title-present-and-sensible-format-page': 'fail', 'audit-template-pass-status-200-indexable-pages-only-meta-description-present-120-158-chara': 'fail', 'audit-template-pass-status-200-indexable-pages-only-h1-present-on-every-page-homepage-opti': 'pass', 'page-level-qa-alt-text-on-every-image-share-preview-correct-affiliate-links-nofollow': 'fail', 'structured-data-from-snapshots': 'fail'}}
 PASS checklist: KB.audit parsed into items 35/9
 PASS checklist: noindex, duplicate titles, meta, alt, schema pre-filled from snapshots {'crawl-screaming-frog-free-up-to-500-urls-200-noindex-pages-confirm-each-should-be-excluded': 'fail', 'audit-template-pass-status-200-indexable-pages-only-title-present-and-sensible-format-page': 'fail', 'audit-template-pass-status-200-indexable-pages-only-meta-description-present-120-158-chara': 'fail', 'audit-template-pass-status-200-indexable-pages-only-h1-present-on-every-page-homepage-opti': 'pass', 'page-level-qa-alt-text-on-every-image-share-preview-correct-affiliate-links-nofollow': 'fail', 'structured-data-from-snapshots': 'fail'}
-FAIL no console errors / network [('network', 'http://127.0.0.1:PORT/'), ('network', 'http://127.0.0.1:PORT/api/state'), ('network', 'http://127.0.0.1:PORT/api/meta')]
+FAIL no console errors / network [('network', 'http://127.0.0.1:PORT/'), ('network', 'http://127.0.0.1:PORT/api/state'), ('network', 'http://127.0.0.1:PORT/api/meta'), ('network', 'http://127.0.0.1:PORT/api/state?since=2026-12-17T06%3A22%3A22.130Z')]
 
 96/97 passed
-  FAILED: no console errors / network [('network', 'http://127.0.0.1:PORT/'), ('network', 'http://127.0.0.1:PORT/api/state'), ('network', 'http://127.0.0.1:PORT/api/meta')]
+  FAILED: no console errors / network [('network', 'http://127.0.0.1:PORT/'), ('network', 'http://127.0.0.1:PORT/api/state'), ('network', 'http://127.0.0.1:PORT/api/meta'), ('network', 'http://127.0.0.1:PORT/api/state?since=2026-12-17T06%3A22%3A22.130Z')]

@@ -19,11 +19,16 @@ import { checkpointJob, finishJob, type JobOutcome } from "../repo/jobs.js";
 export interface StreamSink { publish(jobId: string, s: { label: string; text: string }): void | Promise<void>; clear(jobId: string): void | Promise<void> }
 
 export interface RunJobOptions {
+  /** scoped to this job's client: every read and write of client data goes through it */
   pool: pg.Pool;
+  /** system scope, only for the global queue state when the job ends (defaults to pool) */
+  sysPool?: pg.Pool;
   job: any;
   /** null = use the kernel's MockLLM (the v2 mock) */
   sample: SampleFn | null;
   windowFlags?: Record<string, unknown>;
+  /** Set by the budget guard when a budget stopped the job (budgets.ts withBudget). */
+  budgetState?: { hit: string | null };
   /** Mock only: called after the run with the mock's window flags as they ended up. */
   onMockWindow?: (flags: Record<string, unknown>) => Promise<void>;
   /** Mock only: extra wait per call, so tests can stop or kill a job part-way. */
@@ -98,6 +103,7 @@ export function keywordPatches(before: any, after: any): Array<{ id: string; set
 
 export async function runJob(o: RunJobOptions): Promise<JobOutcome> {
   const { pool } = o;
+  const sysPool = o.sysPool ?? pool;
   const log = o.log ?? (() => {});
   const job = o.job;
   const pending: Promise<unknown>[] = [];
@@ -107,7 +113,7 @@ export async function runJob(o: RunJobOptions): Promise<JobOutcome> {
   const world = await loadClientWorld(pool, job.clientId);
   if (!world.client) {
     const out: JobOutcome = { status: "paused", pauseReason: "error", pauseMessage: "The job stopped with an error: client not found (was it deleted?). Press Resume to retry this step once, or remove the job.", error: "client not found (was it deleted?)" };
-    await finishJob(pool, job, out);
+    await finishJob(sysPool, job, out);
     return out;
   }
   const store = snapshotStore(world, {
@@ -171,10 +177,13 @@ export async function runJob(o: RunJobOptions): Promise<JobOutcome> {
   if (writeErrors.length) {
     out = { status: "paused", pauseReason: "error", pauseMessage: "The job stopped with an error: could not save its result (" + writeErrors[0] + "). Press Resume to retry this step once, or remove the job.", error: writeErrors[0] };
     live.status = "paused";
+  } else if (o.budgetState?.hit && live.status !== "done") {
+    out = { status: "paused", pauseReason: "budget", pauseMessage: o.budgetState.hit, error: o.budgetState.hit };
+    live.status = "paused"; live.error = o.budgetState.hit;
   } else if (live.status === "done") out = { status: "done" };
   else out = { status: "paused", pauseReason: R.pauseReason || "error", pauseMessage: R.pauseMessage || "The job stopped.", error: live.error || undefined };
   if (!o.sample && o.onMockWindow) await o.onMockWindow(Object.assign({}, K.window)).catch(() => {});
-  await finishJob(pool, live, out);
+  await finishJob(sysPool, live, out);
   if (o.stream) await o.stream.clear(job.id);
   return out;
 }

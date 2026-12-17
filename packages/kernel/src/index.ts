@@ -135,3 +135,18 @@ export function createKernel(deps: KernelDeps = {}): Kernel {
 export function kernelManifest(): { output: string; kbVersion: string; inputs: Record<string, string>; kb: Record<string, string> } {
   return JSON.parse(readFileSync(join(DIST, "kernel-manifest.json"), "utf8"));
 }
+
+/**
+ * The pipeline's own review validator and normaliser (70-pipeline.js, validateReview and
+ * normReview). They live inside the Runner's closure, so they're taken from the verbatim
+ * source text and evaluated with the kernel's own helpers: the calibration tool reviews
+ * exactly the way the pipeline does, without a copy that could drift.
+ */
+export function reviewHelpers(k: Kernel): { validateReview(criteria: string[]): (v: any) => string; normReview(v: any, criteria: string[]): any } {
+  const src = readFileSync(SOURCE_PATH, "utf8");
+  const a = src.indexOf("  function validateReview(criteria) {");
+  const b = src.indexOf("  /* ---- scoring: the page's computed overall is the score of record ---- */", a);
+  if (a < 0 || b < 0) throw new Error("validateReview/normReview not found in the kernel source");
+  // eslint-disable-next-line no-new-func
+  return new Function("asArray", "round1", src.slice(a, b) + "\nreturn { validateReview, normReview };")(k.util.asArray, k.util.round1);
+}

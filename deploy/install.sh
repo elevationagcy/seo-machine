@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # SEO Asset Machine: install or update on the VPS with one command.
 #
-#   bash /opt/seo/seo-machine/deploy/install.sh            install, or update after new code
-#   bash /opt/seo/seo-machine/deploy/install.sh --new-password   change the site password
-#   bash /opt/seo/seo-machine/deploy/install.sh --new-key        replace the OpenRouter key
+#   bash /opt/seo/seo-machine/deploy/install.sh               install, or update after new code
+#   bash /opt/seo/seo-machine/deploy/install.sh --new-key     replace the OpenRouter key
+#   bash /opt/seo/seo-machine/deploy/install.sh --alerts      set up Telegram and email alerts
+#   bash /opt/seo/seo-machine/deploy/install.sh --backups     set up the offsite backup bucket
+#   bash /opt/seo/seo-machine/deploy/install.sh --monitoring  set up the Healthchecks.io ping
 #
 # Run as root on the server. Safe to run again: anything already done is left as it is.
-# You type only two things, into this terminal: your OpenRouter key and the site password.
-# Nothing you type is shown, logged or sent anywhere except into /opt/seo/secrets.env
-# (key) and Caddy's config (password, stored only as a bcrypt hash).
+# What you type (keys, passwords) goes only into /opt/seo/secrets.env (mode 600) or into the
+# app's own account database; nothing is shown, logged or sent anywhere else.
 #
-# It never edits the portal's Caddy block, never restarts Caddy (only a graceful reload,
-# after `caddy validate`), and checks https://portal.monetizebrands.com before and after.
-# If anything about Caddy goes wrong it puts the previous config back by itself.
+# It never edits the portal's Caddy block, never restarts Caddy (only a graceful reload, after
+# `caddy validate`), and checks https://portal.monetizebrands.com before and after. If anything
+# about Caddy goes wrong it puts the previous config back by itself.
 set -euo pipefail
 
 APP_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -27,12 +28,15 @@ TEMPLATE=$APP_DIR/deploy/caddy/$SITE.caddy
 IMPORT_LINE="import $SITES_DIR/*.caddy"
 PORTAL_URL=${PORTAL_URL:-https://portal.monetizebrands.com}
 SITE_URL=${SITE_URL:-https://$SITE}
-NEW_PASSWORD=0; NEW_KEY=0
+NEW_KEY=0; DO_ALERTS=0; DO_BACKUPS=0; DO_MONITORING=0
 for arg in "$@"; do
   case "$arg" in
-    --new-password) NEW_PASSWORD=1 ;;
     --new-key) NEW_KEY=1 ;;
-    *) echo "unknown option: $arg (use --new-password and/or --new-key)" >&2; exit 2 ;;
+    --alerts) DO_ALERTS=1 ;;
+    --backups) DO_BACKUPS=1 ;;
+    --monitoring) DO_MONITORING=1 ;;
+    --new-password) echo "The site password now lives in your account: change it on the Account page." >&2; exit 2 ;;
+    *) echo "unknown option: $arg (use --new-key, --alerts, --backups or --monitoring)" >&2; exit 2 ;;
   esac
 done
 
@@ -42,9 +46,24 @@ note() { printf '   ..   %s\n' "$*"; }
 die()  { printf '\n\033[1;31m   STOPPED:\033[0m %s\n   Nothing else was changed. Send this screen to the build chat.\n' "$*" >&2; exit 1; }
 dc()   { docker compose --project-directory "$APP_DIR" --env-file "$SECRETS" "$@"; }
 portal_code() { curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$PORTAL_URL" || true; }
+has_secret() { grep -qE "^$1=.+" "$SECRETS"; }
+# set_secret NAME VALUE: replace or add one line, keeping the file mode 600
+set_secret() {
+  local tmp; tmp=$(mktemp "$SEO_DIR/.secrets.XXXXXX")
+  grep -v "^$1=" "$SECRETS" > "$tmp" || true
+  printf '%s=%s\n' "$1" "$2" >> "$tmp"
+  chmod 600 "$tmp"; mv "$tmp" "$SECRETS"
+}
+# ask_secret NAME "prompt" [hidden]: Enter keeps the current value / skips
+ask_secret() {
+  local v=""
+  if [ "${3:-}" = hidden ]; then read -rsp "   $2: " v || true; echo; else read -rp "   $2: " v || true; fi
+  if [ -n "$v" ]; then set_secret "$1" "$v"; fi
+}
+yes_no() { local a=""; read -rp "   $1 (y/N) " a || true; [[ "$a" =~ ^[Yy] ]]; }
 
 # ---------------------------------------------------------------- 1. checks
-step "1/6  Checking the server"
+step "1/7  Checking the server"
 [ "$(id -u)" = 0 ] || die "run this as root (you are $(id -un))"
 command -v docker >/dev/null || die "Docker is not installed"
 docker compose version >/dev/null 2>&1 || die "Docker Compose is not available"
@@ -63,42 +82,70 @@ case "$PORTAL_BEFORE" in
 esac
 
 # ---------------------------------------------------------------- 2. secrets
-step "2/6  Secrets file ($SECRETS)"
-mkdir -p "$SEO_DIR"
+step "2/7  Secrets file ($SECRETS)"
+mkdir -p "$SEO_DIR"; chmod 700 "$SEO_DIR"
+FIRST_INSTALL=0
 if [ ! -f "$SECRETS" ]; then
   umask 077
-  {
-    echo "# Created by deploy/install.sh on $(date -u +%F). Mode 600, root only. Never share these values."
-    echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)"
-    echo "REDIS_PASSWORD=$(openssl rand -hex 32)"
-    echo "OPENROUTER_API_KEY="
-  } > "$SECRETS"
-  ok "created, with new random database and queue passwords"
-else
-  ok "already exists, kept as it is"
+  echo "# Created by deploy/install.sh on $(date -u +%F). Mode 600, root only. Never share these values." > "$SECRETS"
+  FIRST_INSTALL=1
 fi
 chmod 600 "$SECRETS"; chown root:root "$SECRETS"
-if [ "$NEW_KEY" = 1 ] || ! grep -qE '^OPENROUTER_API_KEY=.+' "$SECRETS"; then
+for name in POSTGRES_PASSWORD APP_DB_PASSWORD BACKUP_DB_PASSWORD REDIS_PASSWORD; do
+  if ! has_secret "$name"; then set_secret "$name" "$(openssl rand -hex 32)"; note "created $name"; fi
+done
+if ! has_secret MASTER_KEY; then
+  MK=$(openssl rand -base64 32)
+  set_secret MASTER_KEY "$MK"
+  echo
+  echo "   A new MASTER KEY was created. It encrypts stored credentials, 2FA secrets and every backup."
+  echo "   Without it, backups CAN'T be restored. Write it down or print it now, and keep it offline"
+  echo "   (not in email, not in a chat). It is shown only this once:"
+  echo
+  echo "        $MK"
+  echo
+  while :; do
+    a=""; read -rp "   Type SAVED once you've written it down: " a || die "no answer; the master key is saved in $SECRETS (MASTER_KEY) on the server"
+    [ "$a" = SAVED ] && break
+  done
+  unset MK
+  clear 2>/dev/null || true
+fi
+ok "database, queue and master keys in place"
+if [ "$NEW_KEY" = 1 ] || ! has_secret OPENROUTER_API_KEY; then
   echo
   echo "   Paste your OpenRouter API key (openrouter.ai > Keys). It is hidden as you type."
   echo "   Press Enter without typing to skip; the machine then runs, but can't write until you add it."
-  read -rsp "   OpenRouter key: " ORKEY; echo
-  if [ -n "$ORKEY" ]; then
-    case "$ORKEY" in sk-or-*) ;; *) note "that doesn't start with sk-or-; saving it anyway" ;; esac
-    tmp=$(mktemp "$SEO_DIR/.secrets.XXXXXX")
-    grep -v '^OPENROUTER_API_KEY=' "$SECRETS" > "$tmp" || true
-    printf 'OPENROUTER_API_KEY=%s\n' "$ORKEY" >> "$tmp"
-    chmod 600 "$tmp"; mv "$tmp" "$SECRETS"
-    ok "key saved"
-  else
-    note "skipped. To add it later, run this script again."
-  fi
-  unset ORKEY
+  ask_secret OPENROUTER_API_KEY "OpenRouter key" hidden
+  if has_secret OPENROUTER_API_KEY; then ok "OpenRouter key saved"; else note "skipped. To add it later: install.sh --new-key"; fi
+fi
+grep -qE '^ALERT_EMAIL_TO=' "$SECRETS" || set_secret ALERT_EMAIL_TO "stepan@monetizebrands.com"
+if [ "$DO_ALERTS" = 1 ] || { [ "$FIRST_INSTALL" = 1 ] && yes_no "Set up alerts (Telegram and email) now? You can do it later with --alerts."; }; then
+  echo "   Telegram: create a bot with @BotFather and paste its token; send the bot a message, then paste your chat id"
+  echo "   (RUNBOOK, 'Alerts', shows how to find it). Email: a Resend API key, or an SMTP URL. Enter skips any item."
+  ask_secret TELEGRAM_BOT_TOKEN "Telegram bot token" hidden
+  ask_secret TELEGRAM_CHAT_ID "Telegram chat id"
+  ask_secret RESEND_API_KEY "Resend API key (or Enter to use SMTP instead)" hidden
+  has_secret RESEND_API_KEY || ask_secret SMTP_URL "SMTP URL, e.g. smtps://user:app-password@smtp.gmail.com:465" hidden
+  ask_secret ALERT_EMAIL_FROM "Send alerts from (an address on a domain your email provider has verified)"
+  ok "alert settings saved (send a test from the Account page)"
+fi
+if [ "$DO_BACKUPS" = 1 ] || { [ "$FIRST_INSTALL" = 1 ] && yes_no "Set up the offsite backup bucket now? You can do it later with --backups."; }; then
+  echo "   Backblaze B2: create a private bucket and an application key for it (RUNBOOK, 'Backups'). Enter skips any item."
+  ask_secret BACKUP_S3_ENDPOINT "S3 endpoint, e.g. https://s3.us-west-004.backblazeb2.com"
+  ask_secret BACKUP_S3_REGION "Region, e.g. us-west-004"
+  ask_secret BACKUP_S3_BUCKET "Bucket name"
+  ask_secret BACKUP_S3_KEY_ID "Key ID"
+  ask_secret BACKUP_S3_SECRET "Application key" hidden
+  ok "backup settings saved"
+fi
+if [ "$DO_MONITORING" = 1 ] || { [ "$FIRST_INSTALL" = 1 ] && yes_no "Set up the Healthchecks.io ping now? You can do it later with --monitoring."; }; then
+  ask_secret HEALTHCHECKS_URL "Ping URL from healthchecks.io (https://hc-ping.com/...)"
+  ok "monitoring saved"
 fi
 
 # ---------------------------------------------------------------- 3. containers
-# (a changed key is picked up because `up -d` recreates containers whose settings changed)
-step "3/6  Starting the machine (first time: a few minutes to build)"
+step "3/7  Starting the machine (first time: a few minutes to build)"
 dc up -d --build --remove-orphans
 note "waiting for it to answer"
 healthy=0
@@ -106,15 +153,16 @@ for _ in $(seq 1 60); do
   if curl -s --max-time 3 http://127.0.0.1:3411/api/health | grep -q '"ok":true'; then healthy=1; break; fi
   sleep 3
 done
-[ "$healthy" = 1 ] || { dc ps; dc logs --tail 40 api worker; die "the machine didn't become healthy within 3 minutes"; }
-ok "database, queue, API and worker running"
+[ "$healthy" = 1 ] || { dc ps -a; dc logs --tail 40 migrate api worker; die "the machine didn't become healthy within 3 minutes"; }
+ok "database, queue, API, worker and scheduler running"
 if dc logs worker 2>/dev/null | grep -q "does not know these model IDs"; then
   note "WARNING: OpenRouter doesn't recognise a model ID in config/owner.yaml (see: docker compose logs worker)"
 fi
+psql_count() { dc exec -T postgres psql -U seo -d seo -tAc "$1" 2>/dev/null | tr -d '[:space:]' || echo "?"; }
 
 # ---------------------------------------------------------------- 4. data
-step "4/6  Your v2 data"
-CLIENTS=$(dc exec -T postgres psql -U seo -d seo -tAc "SELECT count(*) FROM clients" 2>/dev/null | tr -d '[:space:]' || echo "?")
+step "4/7  Your v2 data"
+CLIENTS=$(psql_count "SELECT count(*) FROM clients")
 if [ "$CLIENTS" = "0" ]; then
   OUT=$(dc exec -T api node apps/server/dist/import-legacy.js) || { echo "$OUT"; die "the import failed"; }
   echo "$OUT" | grep -q '"ok": true' || { echo "$OUT"; die "the import ran but its check failed"; }
@@ -125,52 +173,43 @@ else
   die "couldn't read the database to check the import"
 fi
 
-# ---------------------------------------------------------------- 5. caddy
-step "5/6  Web address $SITE (behind a password)"
-NEED_SITE_FILE=1
-if [ -f "$SITE_FILE" ] && ! grep -q REPLACE_WITH_HASH "$SITE_FILE" && [ "$NEW_PASSWORD" = 0 ]; then
-  NEED_SITE_FILE=0; ok "site already set up; password unchanged (use --new-password to change it)"
+# ---------------------------------------------------------------- 5. owner account
+step "5/7  Your sign-in"
+OWNERS=$(psql_count "SELECT count(*) FROM users WHERE role = 'owner'")
+if [ "$OWNERS" = "0" ]; then
+  echo "   Create your owner account. You'll set up two-step sign-in (an authenticator app) at your first sign-in."
+  dc exec api node apps/server/dist/cli.js create-owner stepan@monetizebrands.com || die "couldn't create the owner account"
+  ok "owner account created"
+elif [[ "$OWNERS" =~ ^[0-9]+$ ]]; then
+  ok "owner account exists"
+else
+  die "couldn't read the accounts table"
 fi
+
+# ---------------------------------------------------------------- 6. caddy
+step "6/7  Web address $SITE"
+NEED_SITE_FILE=1
+if [ -f "$SITE_FILE" ] && cmp -s "$SITE_FILE" "$TEMPLATE"; then NEED_SITE_FILE=0; fi
 NEED_IMPORT=1
 grep -qxF "$IMPORT_LINE" "$CADDYFILE" && NEED_IMPORT=0
-
-if [ "$NEED_SITE_FILE" = 1 ] || [ "$NEED_IMPORT" = 1 ]; then
-  HASH=""
-  if [ "$NEED_SITE_FILE" = 1 ]; then
-    echo
-    echo "   Choose a password for $SITE (user name: stepan). Hidden as you type; at least 12 characters."
-    while :; do
-      read -rsp "   Password: " PW1; echo
-      read -rsp "   Same again: " PW2; echo
-      if [ "$PW1" != "$PW2" ]; then echo "   They don't match; try again."; continue; fi
-      if [ "${#PW1}" -lt 12 ]; then echo "   Too short; use at least 12 characters."; continue; fi
-      break
-    done
-    # Without --plaintext, Caddy reads the password from stdin and prints only the hash:
-    # https://caddyserver.com/docs/command-line#caddy-hash-password
-    HASH=$(printf '%s\n' "$PW1" | caddy hash-password 2>/dev/null | tail -n 1)
-    unset PW1 PW2
-    [[ "$HASH" =~ ^\$2[aby]\$ ]] || die "caddy hash-password didn't return a bcrypt hash"
-  fi
-
+if [ "$NEED_SITE_FILE" = 0 ] && [ "$NEED_IMPORT" = 0 ]; then
+  ok "site already set up"
+else
   STAMP=$(date +%Y%m%d-%H%M%S)
   cp -p "$CADDYFILE" "$CADDYFILE.bak-$STAMP"
   OLD_SITE=""
-  if [ -f "$SITE_FILE" ]; then OLD_SITE="$SITE_FILE.bak-$STAMP"; cp -p "$SITE_FILE" "$OLD_SITE"; fi
+  # backups of the site file go next to the Caddyfile, not into sites/ (which Caddy imports)
+  if [ -f "$SITE_FILE" ]; then OLD_SITE="$CADDY_DIR/$SITE.caddy.bak-$STAMP"; cp -p "$SITE_FILE" "$OLD_SITE"; fi
   rollback() {
     cp -p "$CADDYFILE.bak-$STAMP" "$CADDYFILE"
     if [ -n "$OLD_SITE" ]; then cp -p "$OLD_SITE" "$SITE_FILE"; else rm -f "$SITE_FILE"; fi
   }
-
   mkdir -p "$SITES_DIR"
   if [ "$NEED_SITE_FILE" = 1 ]; then
-    content=$(<"$TEMPLATE")
-    content=${content//REPLACE_WITH_HASH/"$HASH"}
-    printf '%s\n' "$content" > "$SITE_FILE"
-    chmod 644 "$SITE_FILE"
+    cp "$TEMPLATE" "$SITE_FILE"; chmod 644 "$SITE_FILE"
+    if [ -n "$OLD_SITE" ] && grep -q basic_auth "$OLD_SITE"; then note "the temporary Caddy password is removed: the app's own sign-in (with 2FA) replaces it"; fi
   fi
   if [ "$NEED_IMPORT" = 1 ]; then printf '\n%s\n' "$IMPORT_LINE" >> "$CADDYFILE"; fi
-
   if ! caddy validate --config "$CADDYFILE" --adapter caddyfile >/tmp/seo-caddy-validate.log 2>&1; then
     rollback
     tail -5 /tmp/seo-caddy-validate.log
@@ -190,19 +229,20 @@ if [ "$NEED_SITE_FILE" = 1 ] || [ "$NEED_IMPORT" = 1 ]; then
   ok "Caddy reloaded; portal still answers ($PORTAL_AFTER)"
 fi
 
-# ---------------------------------------------------------------- 6. final check
-step "6/6  Final check"
+# ---------------------------------------------------------------- 7. final check
+step "7/7  Final check"
 code=""
 for _ in $(seq 1 20); do   # the HTTPS certificate is issued on first use; give it up to a minute
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$SITE_URL" || true)
-  [ "$code" = 401 ] && break
+  [ "$code" = 302 ] && break
   sleep 3
 done
-if [ "$code" = 401 ]; then ok "$SITE_URL asks for the password (as it should)"
-else note "$SITE_URL answered '$code' (expected 401). If it's 000, wait a minute and open it in your browser."; fi
+if [ "$code" = 302 ]; then ok "$SITE_URL sends visitors to the sign-in page (as it should)"
+else note "$SITE_URL answered '$code' (expected 302). If it's 000, wait a minute and open it in your browser."; fi
 PORTAL_END=$(portal_code)
 if [ "$PORTAL_END" = "$PORTAL_BEFORE" ]; then ok "portal unchanged ($PORTAL_END)"
 else note "portal answered $PORTAL_END (was $PORTAL_BEFORE): check it in your browser now"; fi
 
-printf '\n\033[1mDone.\033[0m Open %s and sign in as "stepan" with your password.\n' "$SITE_URL"
-printf 'Status any time:  cd %s && docker compose --env-file %s ps\n\n' "$APP_DIR" "$SECRETS"
+printf '\n\033[1mDone.\033[0m Open %s, sign in, and set up two-step sign-in with your phone.\n' "$SITE_URL"
+printf 'Status any time:  cd %s && docker compose --env-file %s ps\n' "$APP_DIR" "$SECRETS"
+printf 'Restore test:     bash %s/deploy/restore.sh\n\n' "$APP_DIR"

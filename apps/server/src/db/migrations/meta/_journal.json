@@ -15,6 +15,20 @@
       "when": 1797299983216,
       "tag": "0001_mock_window",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797484758377,
+      "tag": "0002_phase1b_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797484758972,
+      "tag": "0003_phase1b_security",
+      "breakpoints": true
     }
   ]
 }

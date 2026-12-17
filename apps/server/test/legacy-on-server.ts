@@ -3,10 +3,16 @@
  * served by the real API over HTTP, with a real worker (MockLLM), Postgres and Redis.
  * Each suite starts from an empty database, as each v2 suite started from an empty browser.
  *
+ * Since Phase 1b every page needs a signed-in session. The suites can't sign in (they are
+ * unchanged v2 files), so they reach the API through a small local proxy that adds a session
+ * cookie for an owner account to each request. The proxy is test code only; the API itself
+ * runs unchanged, with all of its checks (session, origin, row-level security).
+ *
  * Usage: node --import tsx apps/server/test/legacy-on-server.ts [suite.py[:args]] ...
  * Writes docs/parity/run-<suite>-<args>.log per run and prints a summary line per run.
  */
 import { execFileSync, fork, spawn, type ChildProcess } from "node:child_process";
+import { createServer, request as httpRequest } from "node:http";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,8 +20,9 @@ import { Redis } from "ioredis";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createDb } from "../src/db/client.js";
+import { makeUser, TEST_MASTER_KEY } from "./helpers/auth.js";
 import { runMigrations } from "../src/db/migrate.js";
-import { startServices } from "./helpers/services.js";
+import { startServices, TEST_APP_PASSWORD } from "./helpers/services.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..", "..", "..");
@@ -30,22 +37,32 @@ const runs = process.argv.slice(2).length ? process.argv.slice(2) : [
 ];
 
 const svc = await startServices();
-const cfg = loadConfig({ ...process.env, DATABASE_URL: svc.databaseUrl, REDIS_URL: svc.redisUrl, LLM_MODE: "live", OPENROUTER_API_KEY: "" });
+const cfg = loadConfig({ ...process.env, DATABASE_URL: svc.appUrl, REDIS_URL: svc.redisUrl, LLM_MODE: "live", OPENROUTER_API_KEY: "", MASTER_KEY: TEST_MASTER_KEY });
 let worker: ChildProcess | null = null;
 const results: string[] = [];
 try {
   for (const run of runs) {
     const [suite, argStr] = run.split(":");
     const args = argStr ? argStr.split(",") : [];
-    await svc.resetDb(); await runMigrations(svc.databaseUrl);
+    await svc.resetDb(); await runMigrations(svc.databaseUrl, { appPassword: TEST_APP_PASSWORD });
     const r0 = new Redis(svc.redisUrl); await r0.flushall(); r0.disconnect();
-    const { pool } = createDb(svc.databaseUrl, 10);
+    const { pool } = createDb(svc.appUrl, 10);
     const redis = new Redis(svc.redisUrl, { maxRetriesPerRequest: 3 }); redis.on("error", () => {});
     const app = await buildApp({ cfg, pool, redis, webDist: join(ROOT, "apps", "web", "dist") });
     app.log.level = "warn";
     await app.listen({ host: "127.0.0.1", port: 0 });
-    const port = (app.server.address() as any).port;
-    worker = fork(join(HERE, "helpers", "worker-proc.ts"), [], { env: { ...process.env, DATABASE_URL: svc.databaseUrl, REDIS_URL: svc.redisUrl, LLM_MODE: "mock", OPENROUTER_API_KEY: "" }, execArgv: ["--import", "tsx"], stdio: "ignore" });
+    const apiPort = (app.server.address() as any).port;
+    const owner = await makeUser(pool, "owner");
+    // test-only proxy: adds the owner's session cookie, forwards everything else unchanged
+    const proxy = createServer((req, res) => {
+      const headers = { ...req.headers, cookie: [req.headers.cookie, `seo_session=${owner.token}`].filter(Boolean).join("; ") };
+      const up = httpRequest({ host: "127.0.0.1", port: apiPort, method: req.method, path: req.url, headers }, (r) => { res.writeHead(r.statusCode ?? 502, r.headers); r.pipe(res); });
+      up.on("error", () => { res.writeHead(502); res.end(); });
+      req.pipe(up);
+    });
+    await new Promise<void>((r) => proxy.listen(0, "127.0.0.1", r));
+    const port = (proxy.address() as any).port;
+    worker = fork(join(HERE, "helpers", "worker-proc.ts"), [], { env: { ...process.env, DATABASE_URL: svc.appUrl, MASTER_KEY: TEST_MASTER_KEY, REDIS_URL: svc.redisUrl, LLM_MODE: "mock", OPENROUTER_API_KEY: "" }, execArgv: ["--import", "tsx"], stdio: "ignore" });
     // async: the API runs in this process and must keep serving while the suite runs
     const p = await new Promise<{ status: number | null; stdout: string; stderr: string }>((res) => {
       const ch = spawn("python3", [join(ROOT, "scripts", "run_legacy_suite.py"), "--page", `http://127.0.0.1:${port}/`, suite, ...args], { env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: "/opt/pw-browsers" } });
@@ -61,7 +78,7 @@ try {
     const line = `${run}: exit=${p.status} pass=${pass} fail=${fail}`;
     results.push(line); console.log(line);
     worker.kill("SIGKILL"); worker = null;
-    await app.close(); await pool.end(); redis.disconnect();
+    proxy.close(); await app.close(); await pool.end(); redis.disconnect();
   }
 } finally {
   worker?.kill("SIGKILL");
