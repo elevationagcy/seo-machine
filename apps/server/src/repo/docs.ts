@@ -171,9 +171,43 @@ export async function patchKeywords(pool: pg.Pool, clientId: string, patches: Ar
   });
 }
 
-export async function getRunnerSettings(pool: pg.Pool): Promise<{ target: number; maxRounds: number }> {
+/**
+ * Review scoring methods (docs/SCORING-V3.md section 8). Kept here as the server's own list
+ * of values the setting may hold; the kernel exports the same pair as SCORING_VERSIONS.
+ */
+export type ScoringMethod = "v2" | "v3";
+export const SCORING_METHODS: readonly ScoringMethod[] = ["v2", "v3"];
+export const isScoringMethod = (v: unknown): v is ScoringMethod => typeof v === "string" && (SCORING_METHODS as readonly string[]).includes(v);
+
+export interface RunnerSettings { target: number; maxRounds: number; scoring: ScoringMethod }
+
+/** settings.runner: the score target, rounds, and the scoring method (absent or unknown = "v2"). */
+export async function getRunnerSettings(pool: pg.Pool): Promise<RunnerSettings> {
   const r = await pool.query("SELECT data FROM settings WHERE id = 'runner'");
   const d = r.rows[0]?.data ?? {};
   const target = Number(d.target), maxRounds = Number(d.maxRounds);
-  return { target: target >= 8 && target <= 10 ? target : 8.0, maxRounds: maxRounds >= 1 && maxRounds <= 5 ? Math.round(maxRounds) : 3 };
+  return {
+    target: target >= 8 && target <= 10 ? target : 8.0,
+    maxRounds: maxRounds >= 1 && maxRounds <= 5 ? Math.round(maxRounds) : 3,
+    scoring: isScoringMethod(d.scoring) ? d.scoring : "v2",
+  };
+}
+
+/**
+ * Set settings.runner.scoring only, leaving target, maxRounds and anything else in the document
+ * as they are. Returns the method before and after (read under a row lock, so the audit entry
+ * the caller writes names the real previous value). The caller writes the audit entry.
+ */
+export async function setRunnerScoring(sys: pg.Pool, scoring: ScoringMethod): Promise<{ from: ScoringMethod; to: ScoringMethod; changed: boolean }> {
+  if (!isScoringMethod(scoring)) throw new DocError(400, "unknown scoring method");
+  return withTx(sys, async (c) => {
+    const cur = await c.query("SELECT data FROM settings WHERE id = 'runner' FOR UPDATE");
+    const from: ScoringMethod = isScoringMethod(cur.rows[0]?.data?.scoring) ? cur.rows[0].data.scoring : "v2";
+    if (!cur.rowCount) {
+      await c.query("INSERT INTO settings (id, data) VALUES ('runner', $1) ON CONFLICT (id) DO NOTHING", [{ target: 8.0, maxRounds: 3, scoring }]);
+    } else if (cur.rows[0].data?.scoring !== scoring) {
+      await c.query("UPDATE settings SET data = data || jsonb_build_object('scoring', $1::text), version = version + 1, updated_at = now() WHERE id = 'runner'", [scoring]);
+    }
+    return { from, to: scoring, changed: from !== scoring };
+  });
 }

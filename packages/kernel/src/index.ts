@@ -17,16 +17,23 @@
  *
  * Each createKernel() call returns fresh closures, so concurrent jobs never share state.
  * Golden-master tests (test/golden.test.ts) prove the outputs match the artifact's.
+ *
+ * Scoring v3 (docs/SCORING-V3.md, D-043) is a second variant: createKernel({ scoring: "v3" })
+ * evaluates the same verbatim source with src/scoring-v3.js added by asserted patches
+ * (src/scoring-v3-patches.ts). The default ("v2") variant evaluates the source unchanged.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DOMParser } from "linkedom";
+import { applyV3Patches } from "./scoring-v3-patches.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // Compiled code lives in dist/ next to the assembled source; tests import src/ directly.
 const DIST = existsSync(join(HERE, "kernel-source.js")) ? HERE : join(HERE, "..", "dist");
 const SOURCE_PATH = join(DIST, "kernel-source.js");
+// The v3 added source sits next to this module: src/scoring-v3.js (tests), dist/scoring-v3.js (copied by build-source.mjs).
+const V3_SOURCE_PATH = join(HERE, "scoring-v3.js");
 
 /** The store interface the v2 core calls (a subset of v2's store). */
 export interface KernelStore {
@@ -56,6 +63,62 @@ export interface KernelDeps {
   runSettings?: { target: number; maxRounds: number };
   /** Flags the v2 mock reads from window (e.g. __MOCK_TRUNCATE__); tests only. */
   windowFlags?: Record<string, unknown>;
+  /**
+   * Which review scoring the pipeline uses (docs/SCORING-V3.md, D-043). "v2" (default) is the
+   * verbatim v2 behaviour the golden-master tests cover. "v3" is checklist scoring with a claims ledger.
+   */
+  scoring?: ScoringVersion;
+}
+export type ScoringVersion = "v2" | "v3";
+export const SCORING_VERSIONS: ScoringVersion[] = ["v2", "v3"];
+
+/* ---- scoring v3 shapes (docs/SCORING-V3.md sections 3-5) ---- */
+export type V3Grade = "pass" | "partial" | "fail" | "na";
+export interface V3CheckDef { id: string; criterion: "grammar" | "accuracy" | "human" | "seo" | "aeo"; weight: number; graded: boolean; text: string }
+/** A normalised check. `note` explains a recovery (missing id, bad grade, duplicate); `missing` marks an id the reviewer left out (counted as fail). */
+export interface V3Check { id: string; grade: V3Grade; quote: string; fix: string; note?: string; missing?: true }
+export interface V3Claim { quote: string; class: "fabricated" | "unsupported"; why: string; fix: string; note?: string }
+/** A claim after quote verification against the draft. Unverified claims are kept and shown, but not scored; a repeated quote counts once (duplicate). */
+export interface V3VerifiedClaim extends V3Claim { verified: boolean; duplicate?: true }
+export interface V3Issue { criterion: string; severity: "high" | "medium" | "low"; quote: string; fix: string; ref?: string }
+/** normReview(v, criteria) on a v3 kernel. */
+export interface V3Review {
+  scoring: "v3";
+  /** Per criterion from the review alone: checkScore − otherIssues penalty (extras: extraScores). Before the claims ledger and caps. */
+  scores: Record<string, number>;
+  modelOverall: null;
+  checks: V3Check[]; claims: V3Claim[]; otherIssues: V3Issue[]; extraScores: Record<string, number>;
+  previous: Array<{ ref: string; status: "fixed" | "not_fixed" | "partly_fixed" | "unknown" }>;
+  /** v2-shaped views: failed/partial checks, claims and otherIssues as issues; claims as "[class] \"quote\" (why)" strings. */
+  issues: V3Issue[]; inventedClaims: string[];
+  missingFacts: string[]; clientFactsUsed: string[]; inferredKeyword: string; verdict: string;
+  /** Recoveries made while normalising (ignored ids, missing checks, unscored extras). */
+  notes: string[];
+}
+/** Runner._scoreVersion on a v3 kernel: v2's result plus the ledger. */
+export interface V3Scored {
+  scoring: "v3";
+  scores: Record<string, number>; rawScores: Record<string, number>; overall: number; caps: string[];
+  lint: any[]; placeholders: any[]; words: number; similarity: any;
+  claims: V3VerifiedClaim[]; openClaims: number;
+  ledger: { fabricated: number; unsupported: number; unverified: number; accuracyBefore: number; accuracyAfter: number };
+}
+export interface ScoringV3Api {
+  /** The 29 checks in spec order. */
+  CHECKS: readonly V3CheckDef[];
+  CRITERIA: readonly string[];
+  WRITER_RULE: string;
+  validateReview(criteria: string[]): (v: any) => string;
+  normReview(v: any, criteria: string[]): V3Review;
+  scoreVersion(v: { asset: any; review: V3Review }, env: any): V3Scored;
+  /** 10 × Σ(weight × grade) / Σ(weight), unrounded. */
+  scoreChecks(checks: Array<{ id: string; grade: string }>, criterion: string): number;
+  otherPenalty(otherIssues: Array<{ criterion: string; severity: string }>, criterion: string): number;
+  criterionScore(checks: Array<{ id: string; grade: string }>, otherIssues: Array<{ criterion: string; severity: string }>, criterion: string): number;
+  accuracyFromLedger(base: number, fabricated: number, unsupported: number): number;
+  verifyClaims(claims: V3Claim[], asset: any): V3VerifiedClaim[];
+  quoteInDraft(quote: string, asset: any): boolean;
+  [k: string]: any;
 }
 
 export interface Kernel {
@@ -65,6 +128,10 @@ export interface Kernel {
   caps: any;
   /** The shimmed browser window (holds the v2 mock's test flags, which the mock changes). */
   window: Record<string, unknown>;
+  /** The scoring this kernel instance was created with. */
+  scoring: ScoringVersion;
+  /** Scoring v3 definitions and pure functions; present only on a kernel created with scoring "v3". */
+  ScoringV3?: ScoringV3Api;
   util: {
     esc(s: unknown): string; slugify(s: unknown, maxWords?: number): string; uid(prefix?: string): string;
     nowIso(): string; clone<T>(o: T): T; asArray(v: unknown): any[]; round1(n: number): number;
@@ -72,11 +139,15 @@ export interface Kernel {
   };
 }
 
-let factory: ((deps: any) => Kernel) | null = null;
+// One cached factory per scoring variant: "v2" evaluates dist/kernel-source.js exactly as it is;
+// "v3" evaluates the same text with src/scoring-v3.js added by asserted patches (scoring-v3-patches.ts).
+const factories = new Map<ScoringVersion, (deps: any) => Kernel>();
 
-function getFactory(): (deps: any) => Kernel {
-  if (factory) return factory;
-  const source = readFileSync(SOURCE_PATH, "utf8");
+function getFactory(scoring: ScoringVersion = "v2"): (deps: any) => Kernel {
+  const cached = factories.get(scoring);
+  if (cached) return cached;
+  const v2Source = readFileSync(SOURCE_PATH, "utf8");
+  const source = scoring === "v3" ? applyV3Patches(v2Source, readFileSync(V3_SOURCE_PATH, "utf8")) : v2Source;
   // Classic-script (sloppy mode) semantics, like the browser <script> v2 ran in.
   // The prelude declares the browser globals the core reads; the epilogue swaps in the
   // server's toast and returns the core's namespaces.
@@ -88,11 +159,12 @@ function getFactory(): (deps: any) => Kernel {
   const epilogue = [
     ";toast = __deps.toast;",
     "return { Runner, Lint, MD, Extract, PageAudit, CSV, KwData, Results, Diff, Changes, LinkMap, Checklist,",
-    "  Types, House, Url, Prompts, AI, KB, KBX, makeMockSample, caps,",
+    "  Types, House, Url, Prompts, AI, KB, KBX, makeMockSample, caps," + (scoring === "v3" ? " ScoringV3," : ""),
     "  util: { esc, slugify, uid, nowIso, clone, asArray, round1, fmtScore, wordCount, todayStr } };",
   ].join("\n");
   // eslint-disable-next-line no-new-func
-  factory = new Function("__deps", prelude + "\n" + source + "\n" + epilogue) as (deps: any) => Kernel;
+  const factory = new Function("__deps", prelude + "\n" + source + "\n" + epilogue) as (deps: any) => Kernel;
+  factories.set(scoring, factory);
   return factory;
 }
 
@@ -101,8 +173,10 @@ const nullStore: KernelStore = {
   getPage: () => null, listPages: () => [], saveAsset: (o) => o, saveClient: (o) => o,
 };
 
-/** Create an isolated instance of the v2 core. */
+/** Create an isolated instance of the v2 core (with scoring "v3": the v2 core plus scoring v3, docs/SCORING-V3.md). */
 export function createKernel(deps: KernelDeps = {}): Kernel {
+  const scoring: ScoringVersion = deps.scoring ?? "v2";
+  if (!SCORING_VERSIONS.includes(scoring)) throw new Error(`createKernel: unknown scoring ${JSON.stringify(scoring)} (expected one of ${SCORING_VERSIONS.join(", ")})`);
   const runSettings = deps.runSettings ?? { target: 9.0, maxRounds: 3 };
   const ls = new Map<string, string>([["seoam:runSettings", JSON.stringify(runSettings)]]);
   const localStorage = {
@@ -114,7 +188,7 @@ export function createKernel(deps: KernelDeps = {}): Kernel {
   };
   const onChange = deps.onChange ?? (() => {});
   const win: Record<string, unknown> = Object.assign({}, deps.windowFlags ?? {});
-  const k = getFactory()({
+  const k = getFactory(scoring)({
     window: win,
     // The pipeline only touches the DOM inside a requestAnimationFrame callback that updates
     // the live-output panel; on the server there is no panel, so the callback never runs.
@@ -128,6 +202,7 @@ export function createKernel(deps: KernelDeps = {}): Kernel {
   });
   if (deps.sample) k.AI.setSample(deps.sample);
   k.window = win;
+  k.scoring = scoring; // docs/SCORING-V3.md
   return k;
 }
 
@@ -141,8 +216,17 @@ export function kernelManifest(): { output: string; kbVersion: string; inputs: R
  * normReview). They live inside the Runner's closure, so they're taken from the verbatim
  * source text and evaluated with the kernel's own helpers: the calibration tool reviews
  * exactly the way the pipeline does, without a copy that could drift.
+ * On a v3 kernel they are the v3 validator and normaliser (docs/SCORING-V3.md section 5).
  */
 export function reviewHelpers(k: Kernel): { validateReview(criteria: string[]): (v: any) => string; normReview(v: any, criteria: string[]): any } {
+  // A v3 kernel validates and normalises v3 reviews; its Runner._scoreVersion then verifies the claims
+  // against the asset and applies the ledger and the v2 caps, so the calibration tool's sequence
+  // (reviewer -> AI.json(validateReview) -> normReview -> _scoreVersion) matches the pipeline.
+  if (k.scoring === "v3") {
+    const S = k.ScoringV3;
+    if (!S) throw new Error("reviewHelpers: this kernel says scoring v3 but has no ScoringV3");
+    return { validateReview: S.validateReview, normReview: S.normReview };
+  }
   const src = readFileSync(SOURCE_PATH, "utf8");
   const a = src.indexOf("  function validateReview(criteria) {");
   const b = src.indexOf("  /* ---- scoring: the page's computed overall is the score of record ---- */", a);

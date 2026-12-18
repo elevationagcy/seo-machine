@@ -10,10 +10,16 @@
  *   App.requestRender -> a debounced checkpoint of job.ctx, which is what lets the job
  *                        resume mid-way after a crash or reboot
  * Stop requests are read from the database every second and passed to Runner.stop().
+ *
+ * Scoring method (docs/SCORING-V3.md section 8): chosen once per job, when the job first starts,
+ * from settings.runner.scoring, and stored on the job itself (`job.scoring`, in the job row's
+ * `job` document, which every checkpoint and the final save carry along). A job resumed after a
+ * stop, a budget pause, a crash or a reboot reads it from there, so it keeps the method it
+ * started with even if the owner switched meanwhile. Mock jobs always use v2.
  */
 import type pg from "pg";
 import { createKernel, type KernelStore, type SampleFn } from "@seo/kernel";
-import { getRunnerSettings, loadClientWorld, patchKeywords, putDoc } from "../repo/docs.js";
+import { getRunnerSettings, isScoringMethod, loadClientWorld, patchKeywords, putDoc, type ScoringMethod } from "../repo/docs.js";
 import { checkpointJob, finishJob, type JobOutcome } from "../repo/jobs.js";
 
 export interface StreamSink { publish(jobId: string, s: { label: string; text: string }): void | Promise<void>; clear(jobId: string): void | Promise<void> }
@@ -38,6 +44,32 @@ export interface RunJobOptions {
   stopPollMs?: number;
   log?: (msg: string) => void;
 }
+
+/** What runJob returns: the outcome, plus the scoring method the job ran with (for its audit entry). */
+export interface RunJobResult extends JobOutcome { scoring: ScoringMethod }
+
+/**
+ * The scoring method a job runs with.
+ * - Mock jobs: always "v2". The v2 MockLLM is v2's scripted reviewer: it returns v2-shaped
+ *   reviews, which v3 scoring can't read.
+ * - A job that already has one (it started before): that one, for the life of the job.
+ * - A job with saved progress but no method recorded started before the setting existed, so it
+ *   started under v2 and stays on v2.
+ * - Otherwise (a job starting now): the machine's current setting.
+ */
+export function resolveJobScoring(job: any, opts: { mock: boolean; setting: ScoringMethod }): ScoringMethod {
+  if (opts.mock) return "v2";
+  if (isScoringMethod(job?.scoring)) return job.scoring;
+  if (job?.ctx) return "v2";
+  return opts.setting;
+}
+
+/** Record the method on the job row at once, so even a crash before the first checkpoint can't change it. */
+async function pinJobScoring(pool: pg.Pool, jobId: string, scoring: ScoringMethod): Promise<void> {
+  await pool.query("UPDATE jobs SET job = jsonb_set(job, '{scoring}', to_jsonb($2::text)), updated_at = now() WHERE id = $1 AND status = 'running'", [jobId, scoring]);
+}
+
+const outcomeOnly = ({ scoring: _s, ...out }: RunJobResult): JobOutcome => out;
 
 function clone<T>(x: T): T { return x == null ? x : JSON.parse(JSON.stringify(x)); }
 
@@ -101,19 +133,22 @@ export function keywordPatches(before: any, after: any): Array<{ id: string; set
   return out;
 }
 
-export async function runJob(o: RunJobOptions): Promise<JobOutcome> {
+export async function runJob(o: RunJobOptions): Promise<RunJobResult> {
   const { pool } = o;
   const sysPool = o.sysPool ?? pool;
   const log = o.log ?? (() => {});
-  const job = o.job;
+  const runSettings = await getRunnerSettings(pool);
+  // sample null = the v2 MockLLM (see RunJobOptions.sample): mock jobs always score with v2.
+  const scoring = resolveJobScoring(o.job, { mock: !o.sample, setting: runSettings.scoring });
+  const job = Object.assign({}, o.job, { scoring });
   const pending: Promise<unknown>[] = [];
   const writeErrors: string[] = [];
   const track = (p: Promise<unknown>) => { const q = p.catch((e) => { writeErrors.push(String(e?.message ?? e)); }); pending.push(q); return q; };
 
   const world = await loadClientWorld(pool, job.clientId);
   if (!world.client) {
-    const out: JobOutcome = { status: "paused", pauseReason: "error", pauseMessage: "The job stopped with an error: client not found (was it deleted?). Press Resume to retry this step once, or remove the job.", error: "client not found (was it deleted?)" };
-    await finishJob(sysPool, job, out);
+    const out: RunJobResult = { scoring, status: "paused", pauseReason: "error", pauseMessage: "The job stopped with an error: client not found (was it deleted?). Press Resume to retry this step once, or remove the job.", error: "client not found (was it deleted?)" };
+    await finishJob(sysPool, job, outcomeOnly(out));
     return out;
   }
   const store = snapshotStore(world, {
@@ -121,9 +156,12 @@ export async function runJob(o: RunJobOptions): Promise<JobOutcome> {
     saveClient: (c, before) => { track(patchKeywords(pool, job.clientId, keywordPatches(before, c))); },
   });
 
+  if (o.job?.scoring !== scoring) await pinJobScoring(pool, job.id, scoring);
+  log(`[job ${job.id}] scoring ${scoring}`);
+
   let dirty = false; let saving: Promise<unknown> | null = null; let stopSeen = false;
   const K = createKernel({
-    store, sample: o.sample, runSettings: await getRunnerSettings(pool), windowFlags: o.windowFlags,
+    store, sample: o.sample, runSettings: { target: runSettings.target, maxRounds: runSettings.maxRounds }, windowFlags: o.windowFlags, scoring,
     onChange: () => { dirty = true; },
     toast: (m) => log(`[job ${job.id}] ${m}`),
   });
@@ -173,17 +211,17 @@ export async function runJob(o: RunJobOptions): Promise<JobOutcome> {
   await Promise.all(pending);
   if (saving) await saving;
 
-  let out: JobOutcome;
+  let out: RunJobResult;
   if (writeErrors.length) {
-    out = { status: "paused", pauseReason: "error", pauseMessage: "The job stopped with an error: could not save its result (" + writeErrors[0] + "). Press Resume to retry this step once, or remove the job.", error: writeErrors[0] };
+    out = { scoring, status: "paused", pauseReason: "error", pauseMessage: "The job stopped with an error: could not save its result (" + writeErrors[0] + "). Press Resume to retry this step once, or remove the job.", error: writeErrors[0] };
     live.status = "paused";
   } else if (o.budgetState?.hit && live.status !== "done") {
-    out = { status: "paused", pauseReason: "budget", pauseMessage: o.budgetState.hit, error: o.budgetState.hit };
+    out = { scoring, status: "paused", pauseReason: "budget", pauseMessage: o.budgetState.hit, error: o.budgetState.hit };
     live.status = "paused"; live.error = o.budgetState.hit;
-  } else if (live.status === "done") out = { status: "done" };
-  else out = { status: "paused", pauseReason: R.pauseReason || "error", pauseMessage: R.pauseMessage || "The job stopped.", error: live.error || undefined };
+  } else if (live.status === "done") out = { scoring, status: "done" };
+  else out = { scoring, status: "paused", pauseReason: R.pauseReason || "error", pauseMessage: R.pauseMessage || "The job stopped.", error: live.error || undefined };
   if (!o.sample && o.onMockWindow) await o.onMockWindow(Object.assign({}, K.window)).catch(() => {});
-  await finishJob(sysPool, live, out);
+  await finishJob(sysPool, live, outcomeOnly(out));
   if (o.stream) await o.stream.clear(job.id);
   return out;
 }

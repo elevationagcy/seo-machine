@@ -8,7 +8,7 @@
 //   dist/kernel-source.js       the assembled script (classic-script semantics, loaded with new Function)
 //   dist/kernel-manifest.json   sha256 of every input and of the output
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -62,3 +62,9 @@ mkdirSync(join(ROOT, "dist"), { recursive: true });
 writeFileSync(join(ROOT, "dist", "kernel-source.js"), source);
 writeFileSync(join(ROOT, "dist", "kernel-manifest.json"), JSON.stringify(manifest, null, 2));
 console.log(`kernel-source.js: ${source.length} chars, sha256 ${manifest.output.slice(0, 16)}..., kb ${manifest.kbVersion.slice(0, 12)}`);
+
+// Scoring v3 (docs/SCORING-V3.md): the v3 variant's added source is read at runtime from next to
+// the compiled index.js, so ship it in dist/. It is not part of kernel-source.js or the manifest:
+// the v2 variant and its hashes stay exactly as above.
+copyFileSync(join(ROOT, "src", "scoring-v3.js"), join(ROOT, "dist", "scoring-v3.js"));
+console.log("scoring-v3.js copied to dist/");

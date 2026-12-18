@@ -165,7 +165,7 @@ caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
 - **First sign-in:** the page shows a QR code. Scan it with an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator, 1Password or Authy. Then type the 6-digit code.
 - **Recovery codes:** you then see 10 of them. Print them or put them in a password manager. Each one signs you in once if you lose your phone.
 - **Every later sign-in:** password, then the 6-digit code from the app.
-- **Owner changes need a fresh code:** adding people or changing budgets asks for a code if your last one was more than 12 hours ago.
+- **Owner changes need a fresh code:** adding people, changing budgets or changing the scoring method asks for a code if your last one was more than 12 hours ago.
 - **Account page:** use the **Account** link at the bottom of the app (or open /account). From there:
   - change your password,
   - make new recovery codes,
@@ -246,13 +246,44 @@ It ends with "Restore OK". To test the copy on the server instead, add `--file /
   4. In Healthchecks, under Integrations, add email and Telegram, so a missed ping reaches you.
 - **Uptime check (free):** in UptimeRobot (or Better Stack), add an HTTP(S) keyword monitor for `https://seo.monetizebrands.com/api/health` with the keyword `"ok":true`. This page is public and only says whether the database and queue are up.
 
-## Calibration check (run once, after install)
+## Calibration
 
-This checks that the new reviewer model scores like v2. It re-reviews the 12 existing assets, costs about $0.50, and asks before spending. Nothing is changed.
+**What it is for.** Calibration asks the AI reviewer to score your finished pages again, so you can see how its scores compare with the scores v2 gave them. It never changes a page. Use it to check the reviewer after install, and to compare the two scoring methods (v2 and v3, see `docs/SCORING-V3.md`) before you choose one.
+
+All three commands are run on the server. Connect first (see "Connecting to the server"), then paste one of these.
+
+**1. See what the last run found (free).** No AI calls, no cost, no question asked. For each page it shows the old score, the new score, the five criterion scores, whether the "accuracy + 1" cap pulled the score down, and the invented claims the reviewer listed. It ends with a short summary.
+```bash
+cd /opt/seo/seo-machine && docker compose --env-file /opt/seo/secrets.env exec api node apps/server/dist/calibrate.js --explain
+```
+
+**2. A plain run.** One fresh review of each page with the machine's current scoring method. For the 12 pages it costs about $0.80. It shows the cost and asks "Go ahead? (y/N)" before spending; type `y` and press Enter.
 ```bash
 cd /opt/seo/seo-machine && docker compose --env-file /opt/seo/secrets.env exec api node apps/server/dist/calibrate.js
 ```
-Paste the report it prints into the build chat.
+
+**3. Try v3 scoring.** Two reviews of each page with v3, so you can also see how much the score moves between two reviews of the same text. That is 24 reviews at about $0.07 each, so about $1.70 for the 12 pages. It asks before spending. When every page is done, it asks "Switch the machine to v3 scoring now? (y/N)". Type `y` to switch, or press Enter to keep the current method.
+```bash
+cd /opt/seo/seo-machine && docker compose --env-file /opt/seo/secrets.env exec api node apps/server/dist/calibrate.js --scoring v3 --repeat 2
+```
+Every review counts against the AI budgets like any job. If a budget is reached, the run stops cleanly, prints what it managed, and doesn't offer the switch.
+
+**How to read the report.**
+- **Fair baseline:** "v2 kept" was the best of about four reviews of each page, so a single fresh review usually scores lower. Compare the new mean with "v2 all rounds" first.
+- **Noise:** how far two reviews of the same text land apart. Smaller is steadier. v2's figure is an upper bound, because its rounds were different versions of the page.
+- **Caps and claims:** how often "overall capped at accuracy + 1" pulled a score down. For v3 it also counts the invented facts (fabricated) and the unbacked statements about how the business works (unsupported) that were confirmed in the text.
+- **Checks failed most often (v3):** the checklist items that fail most. These show what to fix in the writing, or which facts to add to the client profile.
+- **Verdict:** a plain summary of the numbers above. Paste the whole report into the build chat if you want a second opinion.
+
+The report is also saved in the audit log (Account page, Audit log, search for `calibration.`).
+
+**Switching the scoring method on the Account page.**
+1. Open the Account page and find the **Scoring method** panel. It shows the method in use now.
+2. Choose `v3` (or `v2`) in the list and press **Save scoring method**.
+3. If it asks for your 6-digit code, type it. Owner changes need a code from the last 12 hours.
+4. The page says "Scoring method saved". Jobs that start from now on use the new method. A job already running keeps the method it started with. Test (mock) jobs always use v2.
+
+To switch back, do the same and choose `v2`. Every switch is recorded in the audit log as `runner.scoring.changed`.
 
 ## Audit log
 

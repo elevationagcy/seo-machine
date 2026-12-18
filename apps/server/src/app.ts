@@ -146,6 +146,7 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
     // The pause message can name a client; show it only if the paused job is visible to this user.
     let shown = runner;
     if (req.auth.user!.role !== "owner" && runner.state === "paused" && !jobs.some((j) => j.status === "paused")) shown = { ...runner, pauseMessage: "The queue is paused for another client's job." };
+    // settings: { target, maxRounds, scoring }. scoring is for display only; it is changed on the Account page.
     return { ...state, full: !since, jobs, runner: { ...shown, settings, current: current?.id ?? null, stream } };
   });
 
@@ -191,12 +192,20 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
     await audit(sys, { ...who(req), action: "queue.stop" });
     return r;
   });
+  // The Run screen's target and rounds. It knows nothing of the scoring method, so only these two
+  // fields are merged into the document: `scoring` (and anything else) is never reset here,
+  // even if a browser sends it back. The scoring method changes only on the Account page or at
+  // the end of a calibration run (docs/SCORING-V3.md section 8).
   app.put<{ Body: { target?: number; maxRounds?: number } }>("/api/runner/settings", { preHandler: owner }, async (req) => {
     const cur = await getRunnerSettings(sys);
     const t = Number(req.body?.target), m = Number(req.body?.maxRounds);
     const next = { target: t >= 8 && t <= 10 ? t : cur.target, maxRounds: m >= 1 && m <= 5 ? Math.round(m) : cur.maxRounds };
-    await sys.query("UPDATE settings SET data = $1, version = version + 1, updated_at = now() WHERE id = 'runner'", [next]);
-    await audit(sys, { ...who(req), action: "queue.settings", inputs: { from: cur, to: next } });
+    await sys.query(
+      `INSERT INTO settings (id, data) VALUES ('runner', $1::jsonb)
+         ON CONFLICT (id) DO UPDATE SET data = settings.data || EXCLUDED.data, version = settings.version + 1, updated_at = now()`,
+      [JSON.stringify(next)],
+    );
+    await audit(sys, { ...who(req), action: "queue.settings", inputs: { from: { target: cur.target, maxRounds: cur.maxRounds }, to: next } });
     return next;
   });
 

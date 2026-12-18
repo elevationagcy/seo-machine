@@ -1,5 +1,7 @@
 # What the 12 live v2 assets tell us about the scoring
 
+> **Correction, 17 Dec 2026 (D-043).** Two statements below were wrong: that no score caps were applied, and that the 6.0 scores came from the reviewer anchoring on "a typical first draft is a 6". All 18 of the exact-6.0 rounds had accuracy 5 and the cap "overall capped at accuracy + 1". The lint caps didn't fire; the accuracy cap did. The corrected analysis and the fix are in `docs/SCORING-V3.md`.
+
 **Source:** the 12 assets in `legacy/data/assets.json`. All were produced in one live run on 3 Dec 2026 for Monetize Brands (10 landing pages, 2 local packs), target 9.0, 3 revision rounds, on whatever model the artifact's "complex" tier gave the viewer. The model isn't recorded on the assets.
 
 **Why this matters now:** the build prompt says to keep the pipeline and the 9.0 target exactly. This is the only real-world evidence of how that pipeline behaves, and it shows the target has never been reachable and that revisions don't reliably improve pages. Phase 1a should port the pipeline unchanged **and** measure this. Any change is the owner's call.
@@ -29,14 +31,14 @@
 |---|---|---|
 | Review rounds | 48 | 12 jobs x 4 reviews |
 | Rounds scoring 9.0 or more | **0** | The target was never reached. The highest score was **7.6**. |
-| Rounds scoring exactly 6.0 | **18 of 48 (38%)** | The reviewer is told "a typical competent first draft is a 6" and lands on that anchor constantly. |
+| Rounds scoring exactly 6.0 | **18 of 48 (38%)** | ~~The reviewer lands on the "6" anchor.~~ Corrected: all 18 are the accuracy cap (accuracy 5, overall capped at 6.0). |
 | Revisions that raised the score | 18 of 36 | |
 | Revisions that lowered it | 17 of 36 | |
 | Average change per revision | **-0.01** | **Revising does not improve the score on average.** |
 | Average size of a change | 0.74 points | Round-to-round movement is about 0.7 points either way. |
 | Average Before / After | 6.53 / 7.14 | The +0.6 "improvement" is what you'd expect from keeping the best of four noisy scores, even with no real improvement. |
 | Kept version was the first draft | 3 of 12 | All three revisions were worse for those pages. |
-| Score caps from automatic checks | none applied | The lint and fact rules were not what held scores down. |
+| Score caps | lint caps: none. **Accuracy cap: 18 of 48 rounds** (corrected) | The "any material invention = accuracy 5" rule plus the accuracy + 1 cap set those rounds to exactly 6.0. |
 | Client facts used per asset | 16 to 31 | Thin facts were not the cause either. |
 | Placeholders left for a person to fill | **135** (2 to 24 per asset) | Real review work for the owner before anything can publish. |
 

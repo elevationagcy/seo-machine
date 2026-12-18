@@ -95,6 +95,7 @@ export async function startWorker(cfg: Config, raw: pg.Pool, opts: { dispatchMs?
           return;
         }
       }
+      // sample null = the v2 MockLLM; runJob then always scores with v2 (resolveJobScoring in run-job.ts).
       const sample = live ? withBudget(live, pool, clientId, id, budgetState) : null;
       // v2 mock test flags: the shared "window" from the page's last Start, then the job's own
       const shared = mock ? cleanMockFlags(await getMockWindow(pool)) : {};
@@ -103,9 +104,9 @@ export async function startWorker(cfg: Config, raw: pg.Pool, opts: { dispatchMs?
       log(`[worker] job ${id} started (${mock ? "mock" : "live"})`);
       const mockDelayMs = !mock ? 0 : Number(job.mockFlags?.__SERVER_MOCK_DELAY_MS__) || Number(process.env.SERVER_MOCK_DELAY_MS) || 0;
       const out = await runJob({ pool: jobPool, sysPool: pool, job, sample, windowFlags, onMockWindow, mockDelayMs, stream, log, budgetState });
-      log(`[worker] job ${id} ${out.status}${out.pauseReason ? " (" + out.pauseReason + ")" : ""}`);
+      log(`[worker] job ${id} ${out.status}${out.pauseReason ? " (" + out.pauseReason + ")" : ""}, scoring ${out.scoring}`);
       const cost = Number((await pool.query("SELECT cost_usd::float AS c, asset_id FROM jobs WHERE id = $1", [id])).rows[0]?.c ?? 0);
-      await audit(pool, { actorType: "job", actorId: id, action: out.status === "done" ? "job.done" : "job.paused." + (out.pauseReason ?? "error"), clientId, target: job.keyword ?? null, reason: out.pauseMessage ?? null, costUsd: cost, outputs: { mock } });
+      await audit(pool, { actorType: "job", actorId: id, action: out.status === "done" ? "job.done" : "job.paused." + (out.pauseReason ?? "error"), clientId, target: job.keyword ?? null, reason: out.pauseMessage ?? null, costUsd: cost, outputs: { mock, scoring: out.scoring } });
       if (alerter && out.status === "paused" && (out.pauseReason === "error" || out.pauseReason === "budget")) {
         await alerter.send(out.pauseReason === "budget" ? "budget" : "job_failed", out.pauseReason === "budget" ? `Job paused by a budget: ${job.keyword ?? id}` : `Job stopped with an error: ${job.keyword ?? id}`,
           `${out.pauseMessage ?? ""}\nClient: ${clientId}\nThe queue is paused; open the Run screen to resume or remove the job.`, { dedupeKey: `job:${id}:${out.pauseReason}`, quietHours: 12 });

@@ -56,7 +56,7 @@ PASS client form: proofPoints round-trips through the editor format (incl. extra
 PASS client form: editing a page title keeps its h1 and purpose
 PASS same-intent signature ['agency seo', 'agency seo', 'agency seo', 'agency seo', 'ads agency meta']
 PASS distinctness: city/service swap scores 1, unrelated text 0
-FAIL no console errors [('network', 'http://127.0.0.1:PORT/'), ('network', 'http://127.0.0.1:PORT/api/state'), ('network', 'http://127.0.0.1:PORT/api/meta'), ('network', 'http://127.0.0.1:PORT/api/state?since=2026-12-17T07%3A58%3A14.609Z')]
+FAIL no console errors [('network', 'http://127.0.0.1:PORT/'), ('network', 'http://127.0.0.1:PORT/api/state'), ('network', 'http://127.0.0.1:PORT/api/meta'), ('network', 'http://127.0.0.1:PORT/api/state?since=2026-12-18T01%3A34%3A18.273Z')]
 
 54/55 passed
-  FAILED: no console errors [('network', 'http://127.0.0.1:PORT/'), ('network', 'http://127.0.0.1:PORT/api/state'), ('network', 'http://127.0.0.1:PORT/api/meta'), ('network', 'http://127.0.0.1:PORT/api/state?since=2026-12-17T07%3A58%3A14.609Z')]
+  FAILED: no console errors [('network', 'http://127.0.0.1:PORT/'), ('network', 'http://127.0.0.1:PORT/api/state'), ('network', 'http://127.0.0.1:PORT/api/meta'), ('network', 'http://127.0.0.1:PORT/api/state?since=2026-12-18T01%3A34%3A18.273Z')]

@@ -4,7 +4,7 @@ Every check the v2 test suites make, run **unchanged** (no legacy test file edit
 
 How to reproduce: `node --import tsx apps/server/test/legacy-on-server.ts` then `python3 scripts/parity_table.py`. Raw logs: `docs/parity/`.
 
-**897 checks: 867 ported (pass unchanged), 24 replaced (tested another way, named below), 6 retired (deliberately gone), 0 unexplained.**
+**897 checks: 868 ported (pass unchanged), 23 replaced (tested another way, named below), 6 retired (deliberately gone), 0 unexplained.**
 
 Note on the count: the Phase 0 documents said 763 checks. That figure came from an earlier mix of screen sizes. Running every suite at every size it supports (the two end-to-end suites at 1280 and 375 px, light and dark) gives the total above; this table is the authoritative count from now on.
 
@@ -21,7 +21,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_e2e_mock-375-light | 67 | 66 | 1 | 0 | 0 |
 | test_e2e_mock-1280-dark | 67 | 66 | 1 | 0 | 0 |
 | test_e2e_mock-375-dark | 67 | 66 | 1 | 0 | 0 |
-| test_e2e_v2-1280-light | 90 | 88 | 2 | 0 | 0 |
+| test_e2e_v2-1280-light | 90 | 89 | 1 | 0 | 0 |
 | test_e2e_v2-375-light | 93 | 92 | 1 | 0 | 0 |
 | test_e2e_v2-1280-dark | 90 | 89 | 1 | 0 | 0 |
 | test_e2e_v2-375-dark | 93 | 92 | 1 | 0 | 0 |
@@ -590,7 +590,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_e2e_v2-1280-light | 21 | paste-text snapshot saved | Ported |  |
 | test_e2e_v2-1280-light | 22 | new-page decision requires a reason | Ported |  |
 | test_e2e_v2-1280-light | 23 | new-page reason stored | Ported |  |
-| test_e2e_v2-1280-light | 24 | run: improve pipeline steps shown 'Brief\nReview existing page\nRewrite\nReview 1 (running)\nRevise 1\nReview 2\nRevise 2\nReview 3\nRevise  | Replaced | Timing: the suite reads the step list 0.5 s after pressing Start. On the server the job starts in the worker and its steps reach the page by polling, usually within that time but not always (this check passed in the other screen sizes of the same run). The steps themselves are checked once the job is visible: later checks in this suite (improve asset Before/After) and e2e.test.ts. |
+| test_e2e_v2-1280-light | 24 | run: improve pipeline steps shown 'Brief\nReview existing page\nRewrite\nReview 1 (running)\nRevise 1\nReview 2\nRevise 2\nReview 3\nRevise  | Ported |  |
 | test_e2e_v2-1280-light | 25 | improve asset: kind, sourcePageId, sourceSnapshotAt | Ported |  |
 | test_e2e_v2-1280-light | 26 | improve asset: Before = existing page review 5.2, After 9.2 | Ported |  |
 | test_e2e_v2-1280-light | 27 | improve: slug kept; change listed as a 301 recommendation, not applied | Ported |  |
@@ -931,5 +931,5 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_e2e_v2-375-dark | 89 | 390: menu opens | Ported |  |
 | test_e2e_v2-375-dark | 90 | 390: menu closes after navigating | Ported |  |
 | test_e2e_v2-375-dark | 91 | pages and metrics persist after reload | Ported |  |
-| test_e2e_v2-375-dark | 92 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 130 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_e2e_v2-375-dark | 92 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 160 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_e2e_v2-375-dark | 93 | no page-level horizontal overflow | Ported |  |

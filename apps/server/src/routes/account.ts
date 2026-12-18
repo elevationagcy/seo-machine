@@ -16,6 +16,7 @@ import type { Alerter } from "../alerts.js";
 import { budgetSummary, getBudgets, setBudgets } from "../budgets.js";
 import { clientStatus } from "../clients.js";
 import { audit, recentAudit } from "../repo/audit.js";
+import { getRunnerSettings, isScoringMethod, SCORING_METHODS, setRunnerScoring, type ScoringMethod } from "../repo/docs.js";
 import { verifyTotp } from "../auth/totp.js";
 import {
   countOwners, createUser, deleteUserSessions, getUserById, listUsers, openTotp, ROLES, setClientAccess, twofaFresh, type Role,
@@ -37,6 +38,14 @@ const DONE: Record<string, string> = {
   password: "Password changed. Other devices were signed out.", sessions: "Signed out on every other device.",
   budgets: "Budgets saved.", user: "Saved.", alert: "Test alert sent.", backup: "Backup started. It appears below in a minute.",
   verified: "Verified. Owner changes are unlocked for 12 hours.",
+  scoring: "Scoring method saved. Jobs that start from now on use it; a job already started keeps the method it started with.",
+  "scoring-same": "Scoring method unchanged.",
+};
+
+/** One plain sentence per scoring method, for the Account page (docs/SCORING-V3.md). */
+const SCORING_TEXT: Record<ScoringMethod, string> = {
+  v2: "v2: the original scoring.",
+  v3: "v3: checklist scoring with a claims ledger (docs/SCORING-V3.md).",
 };
 
 function bar(spent: number, cap: number) {
@@ -115,6 +124,14 @@ export function registerAccountRoutes(app: FastifyInstance, d: AccountDeps) {
           <div><label>Data, per domain per month ($)</label><input type="number" name="dataClient" min="0" step="1" value="${b.dataPerClientMonthUsd}"></div>
         </div><button>Save budgets</button></form></div>`);
 
+      const run = await getRunnerSettings(sys);
+      parts.push(`<div class="panel"><h2>Scoring method</h2>
+        <p>Now: <strong>${esc(run.scoring)}</strong>. ${esc(SCORING_TEXT[run.scoring])}</p>
+        <ul class="small">${SCORING_METHODS.map((m) => `<li>${esc(SCORING_TEXT[m])}</li>`).join("")}</ul>
+        <p class="small muted">Applies to jobs that start after you save; a job already started keeps its method. Mock (test) jobs always use v2. Compare the two first with the calibration run (RUNBOOK, Calibration).</p>
+        <form method="post" action="/account/scoring"><div class="row"><div><label for="scoring">Scoring method</label><select id="scoring" name="scoring">${SCORING_METHODS.map((m) => `<option value="${esc(m)}" ${m === run.scoring ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></div></div>
+        <button>Save scoring method</button></form></div>`);
+
       const users = await listUsers(sys);
       const clients = (await sys.query("SELECT id, name FROM clients ORDER BY name")).rows;
       const clientBoxes = (sel: string[] | "all") => clients.map((c) => `<label style="display:inline;font-weight:400;margin-right:10px"><input type="checkbox" name="clients" value="${esc(c.id)}" ${sel !== "all" && sel.includes(c.id) ? "checked" : ""}> ${esc(c.name)}</label>`).join("");
@@ -158,6 +175,16 @@ export function registerAccountRoutes(app: FastifyInstance, d: AccountDeps) {
     await setBudgets(sys, next);
     await audit(sys, { ...who(req), action: "budgets.changed", inputs: { from: before, to: next } });
     return reply.redirect("/account?done=budgets");
+  });
+
+  /* ---- owner: scoring method (settings.runner.scoring; the Run screen's target and rounds are untouched) ---- */
+  app.post<{ Body: { scoring?: string } }>("/account/scoring", { preHandler: [owner, fresh] }, async (req, reply) => {
+    const want = req.body?.scoring;
+    if (!isScoringMethod(want)) return reply.code(400).type("text/html").send(page("Account", `<div class="panel">${msg("Unknown scoring method.")}<a href="/account">Back</a></div>`, { user: req.auth.user }));
+    const r = await setRunnerScoring(sys, want);
+    if (!r.changed) return reply.redirect("/account?done=scoring-same");
+    await audit(sys, { ...who(req), action: "runner.scoring.changed", inputs: { from: { scoring: r.from }, to: { scoring: r.to } } });
+    return reply.redirect("/account?done=scoring");
   });
 
   /* ---- owner: people ---- */

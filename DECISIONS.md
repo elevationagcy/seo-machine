@@ -264,3 +264,55 @@ The build prompt's Phase 2 acceptance names three domains. Porssa USA and Consul
 **The bug.** Found by the parity run. The page polls `/api/state` every few seconds. A poll that left before a save (or while it was in flight) answered with the document as it was before the save, and overwrote the newer copy on screen. In the run, an asset's assignee vanished right after it was typed. It was rare and timing-dependent, but real for people too.
 
 **The fix.** The shim now records each local write. It ignores a polled copy of a document written locally after that poll started, or still being written; full reloads keep those copies. A failed write forces the next poll to reload everything from the server. The parity harness also runs at v2's 9.0 target, because v2's scripted mock jobs assume it (D-031 is a setting, not a code change).
+
+## Scoring (between Phase 2 and Phase 3)
+
+### D-043 Why scores were stuck, and scoring v3
+**Trigger.** The owner asked (17 Dec 2026) why the new server scored the same 12 pages lower than v2 (D-031), asked for the cause to be found and fixed, and asked for Jeremy AI's view.
+
+**Finding.** The cause is the scoring design v2 and the server share, not the new server and not the pages (`docs/SCORING-V3.md` section 1, from the 48 stored v2 review rounds):
+- The prompt's "any material invention means accuracy is 5 or lower", with the code's "overall capped at accuracy + 1", sets a page to exactly 6.0 when the reviewer can't trace one sentence to the profile. This produced all 18 of the exact-6.0 rounds.
+- "Invented claim" covered harmless general copy as well as real fabrications, so whether the cap fired was close to chance.
+- v2 kept the best of four such reviews (7.14 mean; all 12 from uncapped rounds). A single fresh review of the same text is expected to be lower. A reviewer that flags every page would give a mean difference of −1.14 and a largest of 1.6; the calibration measured −1.12 and 1.60. This is confirmed or refuted for free from the saved records with `calibrate.js --explain`.
+- The other four criteria are single gut-feel numbers anchored at 6 and barely move (standard deviation 0.3 to 0.55).
+
+**Correction.** `docs/LEGACY-CALIBRATION.md` (Phase 0) wrongly said no caps were applied; corrected in place. D-031's reading "uniformly stricter" described the symptom; this is the mechanism.
+
+**Decision.** Scoring v3 as specified in `docs/SCORING-V3.md`:
+- **Checklist.** A fixed checklist per criterion, graded pass / partial / fail with quoted evidence; code computes the scores.
+- **Claims ledger.** Fabricated facts cap accuracy at 5. Each unsupported specific costs 1.0. General copy is not a claim. Quotes are verified against the draft.
+- **Open claims gate.** No "passed" status while any verified claim is open, and the loop keeps revising while claims are open.
+- **Previous findings.** Later reviews verify the earlier findings first.
+- **Writers.** One writer rule is added so writers and reviewers use the same definition.
+
+**Guardrail 1.** "No invented facts" is unchanged in force and stricter in effect: every fabricated or unsupported claim must be removed or turned into a placeholder before a page can pass, and the owner's fact-check before publishing is untouched.
+
+**Rollout.**
+- v2 stays the default and its code path is byte-identical (golden-master and parity tests unchanged). v3 is a kernel option built from asserted patches.
+- The owner switches after measuring on the server: `calibrate.js --scoring v3 --repeat 2`, about $1.70. The build environment has no AI key, so v3's behaviour with the real reviewer is measured there, not assumed.
+- Mock jobs always use v2. A job keeps the scoring it started with.
+
+**Outside view.** Jeremy AI (asked 17 Dec 2026, no client data or secrets sent) agreed with the three-way claim split and raised three risks the design answers:
+- Checklists get gamed. Answer: graded checks, verified quotes, and the owner's gate.
+- The loop must feed back the failed checks, not a number. Answer: it does.
+- A thin profile is the real bottleneck. Answer: D-044.
+
+**Deferred until after the measurement.** A writer-side claims ledger, a "conversion" criterion (offer, proof, call to action), and a blind confirmation review of the kept version.
+
+### D-044 "Facts to add" report
+A per-client list on the Data page (and as JSON) groups the `[ADD: ...]` placeholders in the kept version of every asset and the reviewer's missing facts, most-asked first, so the owner fills each once in the profile. It is deterministic and read-only, with no AI calls. Merging is conservative: two asks are merged only when clearly the same fact.
+
+### D-045 Scoring v3: hardening after the agents' reviews, and known limits
+Three Opus agents built D-043 and D-044 in parallel (kernel; server switch and calibration; Facts to add). Their reviews named ways a reviewer model could inflate a score. These were closed:
+- **Skipped criteria.** If more than half of a criterion's weight is graded "na", those grades count as fail (a criterion with every check "na" would otherwise have scored 10).
+- **Unquoted passes.** A ★ check passed without its quoted passage counts as partial.
+- **Unverified claims.** A claim whose quote isn't in the draft isn't scored and isn't sent back as a fix, but it now stops the "passed" status (the status is "needs facts"), so a person looks at it.
+- **Leftover v2 wording.** The rubric shown in v3 drops v2's "9 vs 6" heading and "any material invention = fail" note. In the default agency review prompt, v3 replaces the two sentences that carried the old definition and the "first draft is a 6" anchor.
+
+Known limits, to watch in the measurement:
+- The claims gate depends on the reviewer quoting exactly; the calibration report counts unverified claims.
+- A writer can avoid claims by writing more placeholders; the owner's fact-check and the Facts to add list are the answer to that.
+- An over-strict reviewer makes every job use all its rounds.
+- If the owner switches back to v2 and runs "another round" on a page last reviewed with v3, v2 reuses that stored review's check-derived scores without the ledger; start such a page with a fresh job instead.
+
+Job scoring is fixed when a job first runs and stored on the job, so a restart or a setting change mid-job can't mix methods.

@@ -4,6 +4,7 @@
  *   - Each connector: status, last sync, last error, "Test connection" (owner or editor)
  *   - "Sync now" and "Take baseline" (owner)
  *   - Daily views: index status, ranks, key events, Core Web Vitals, data spend
+ *   - Facts to add to the profile: the [ADD: ...] placeholders and reviewer missing facts, grouped (src/profile-gaps.ts)
  * Plain server-rendered HTML forms, like the Account page. Everything here only READS from
  * Google and DataForSEO; nothing on a live site can be changed from this page.
  */
@@ -21,6 +22,7 @@ import { dataDeps, type DataClients } from "../data/factory.js";
 import { CONNECTOR_LABELS, testConnector, type ConnectorKind } from "../data/sync.js";
 import { latestBaseline, startBaseline, baselinePrerequisites } from "../data/baseline.js";
 import { INSPECTION_DAILY_LIMIT, quotaUsed, pacificDate } from "../data/sync.js";
+import { profileGaps, type ProfileGaps } from "../profile-gaps.js";
 
 export interface DataRouteDeps {
   cfg: Config; sys: pg.Pool; redis: Redis | null; alerter: Alerter | null; data: DataClients;
@@ -62,7 +64,7 @@ export function registerDataRoutes(app: FastifyInstance, d: DataRouteDeps) {
     const q = req.db; const dd = deps(req);
     const dormant = clientStatus(d.cfg, c.id) === "dormant";
     const dom = await getDomain(q, d.cfg, c.id);
-    if (!dom) return `<div class="panel"><h1>${esc(c.name)}</h1><p>This client has no website domain yet.</p></div>`;
+    if (!dom) return `<div class="panel"><h1>${esc(c.name)}</h1><p>This client has no website domain yet.</p></div>` + await factsPanel(req, c.id);
     const base = `/data/${encodeURIComponent(c.id)}`;
     const conns = new Map((await q.query("SELECT * FROM connectors WHERE client_id = $1", [c.id])).rows.map((r) => [r.kind, r]));
     const out: string[] = [];
@@ -99,6 +101,7 @@ export function registerDataRoutes(app: FastifyInstance, d: DataRouteDeps) {
       ${missing.length ? `<p class="small">Before a baseline can be taken, set up: ${missing.map(esc).join("; ")}.</p>` : ""}
       ${isOwner && !dormant ? `<form method="post" action="${base}/baseline"><button ${b?.status === "collecting" ? "disabled" : ""}>${b ? "Take a new baseline" : "Take baseline"}</button></form>` : ""}
       <p class="small muted">A provisional baseline now; the final one is taken right before this domain's first publish.</p></div>`);
+    out.push(await factsPanel(req, c.id));
 
     out.push(await viewsHtml(q, c.id, dom.domain));
 
@@ -106,6 +109,16 @@ export function registerDataRoutes(app: FastifyInstance, d: DataRouteDeps) {
     const spent = await dataMonthSpend(d.sys, c.id);
     out.push(`<div class="panel"><h2>Data spend this month</h2><p>${usd(spent)} of ${usd(budgets.dataPerClientMonthUsd)} for this domain · ${usd(await dataMonthSpend(d.sys))} of ${usd(budgets.dataTotalMonthUsd)} in total. ${isOwner ? `<a href="/account">Change budgets</a>` : ""}</p></div>`);
     return out.join("");
+  }
+
+  /** "Facts to add to the profile": read through req.db, so only this user's clients' assets are seen. */
+  async function factsPanel(req: FastifyRequest, clientId: string): Promise<string> {
+    try {
+      return factsHtml(await profileGaps(req.db, clientId), clientId);
+    } catch (e: any) {
+      req.log.error({ err: e }, "profile gaps failed");
+      return `<div class="panel"><h2>Facts to add to the profile</h2>${msg("The list could not be built: " + String(e?.message ?? e))}</div>`;
+    }
   }
 
   async function locationChoices(req: FastifyRequest, clientId: string, query?: string): Promise<string> {
@@ -201,6 +214,12 @@ export function registerDataRoutes(app: FastifyInstance, d: DataRouteDeps) {
   }
 
   /* ---- JSON for later UI work ---- */
+  app.get<{ Params: { client: string } }>("/api/data/:client/profile-gaps", async (req, reply) => {
+    const c = await visible(req, req.params.client);
+    if (!c) return reply.code(404).send({ error: { code: "not_found", message: "No such client" } });
+    return profileGaps(req.db, c.id);
+  });
+
   app.get<{ Params: { client: string } }>("/api/data/:client/summary", async (req, reply) => {
     const c = await visible(req, req.params.client);
     if (!c) return reply.code(404).send({ error: { code: "not_found", message: "No such client" } });
@@ -209,6 +228,34 @@ export function registerDataRoutes(app: FastifyInstance, d: DataRouteDeps) {
     const b = await latestBaseline(req.db, c.id);
     return { domain: dom, connectors: conns, baseline: b ? { id: b.id, status: b.status, startedAt: b.startedAt, completedAt: b.completedAt, missing: b.missing } : null };
   });
+}
+
+/** How many rows of the facts table the Data page shows (the JSON has them all, up to its own cap). */
+export const FACTS_SHOWN = 40;
+const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+
+export function factsHtml(g: ProfileGaps, clientId: string): string {
+  const head = `<div class="panel"><h2>Facts to add to the profile</h2>
+    <p>These are facts the writer needed and could not find. Add each one to the client profile once, and future pages will stop asking for it.</p>`;
+  if (!g.groups.length) return head + `<p><strong>No missing facts. Nothing is waiting on you.</strong></p></div>`;
+  const rows = g.groups.slice(0, FACTS_SHOWN).map((f) => {
+    const kws = f.assets.slice(0, 3).map((a) => esc(a.keyword || a.id));
+    const more = f.assetCount - kws.length;
+    const alt = f.examples.filter((e) => e !== f.ask);
+    // a short ask ("Period the testimonial covers") needs the sentence around it to say which one
+    const where = f.context && (!alt.length || f.ask.split(/\s+/).length <= 4) ? `<span class="muted">In the page: “${esc(f.context)}”</span>` : "";
+    const example = [...alt.map((e) => `“${esc(e)}”`), where].filter(Boolean).join("<br>") || `<span class="muted">Only asked this way.</span>`;
+    const split = f.sources.placeholder && f.sources.reviewer ? `<br><span class="muted">${f.sources.placeholder} in pages, ${f.sources.reviewer} by the reviewer</span>`
+      : f.sources.reviewer ? `<br><span class="muted">by the reviewer</span>` : "";
+    return `<tr><td>${esc(f.ask)}</td><td>${f.count}${split}</td><td class="small"><strong>${f.assetCount}</strong>: ${kws.join(", ")}${more > 0 ? ` +${more} more` : ""}</td><td class="small">${example}</td></tr>`;
+  }).join("");
+  const total = g.totalGroups;
+  const shown = Math.min(FACTS_SHOWN, g.groups.length);
+  const json = `/api/data/${encodeURIComponent(clientId)}/profile-gaps`;
+  return head + `<p><strong>${plural(g.placeholders, "placeholder")} across ${plural(g.assets, "page")}; ${plural(total, "distinct fact")}.</strong></p>
+    <table><tr><th>Fact needed</th><th>Asked for</th><th>Pages</th><th>Example wording</th></tr>${rows}</table>
+    ${total > shown ? `<p class="small">Showing the ${shown} most-asked of ${total} facts. <a href="${esc(json)}">The full list (JSON)</a>.</p>` : ""}
+    <p class="small muted">"Asked for" counts each placeholder wording on a page and each fact the reviewer listed for the version that was kept. Asks are grouped when they name the same fact; when unsure they stay separate.</p></div>`;
 }
 
 function summarizeDetail(k: ConnectorKind, x: any): string {
