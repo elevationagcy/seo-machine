@@ -316,3 +316,14 @@ Known limits, to watch in the measurement:
 - If the owner switches back to v2 and runs "another round" on a page last reviewed with v3, v2 reuses that stored review's check-derived scores without the ledger; start such a page with a fresh job instead.
 
 Job scoring is fixed when a job first runs and stored on the job, so a restart or a setting change mid-job can't mix methods.
+
+### D-046 The calibration gap: hypothesis refuted by the saved records
+The owner ran `calibrate.js --explain` (17 Dec 2026). D-043 guessed that the new reviewer had put nearly every page on the 6.0 cap. The records say otherwise: the cap fired on 1 of 12 reviews and explains 0.02 of the 1.12 gap.
+
+**What the gap is.**
+- About 0.58 is the best-of-four selection in v2's kept scores (7.14 kept against 6.56 for all rounds).
+- About 0.54 is the new reviewer grading every criterion lower: grammar −0.73, accuracy −1.53, human −0.78, seo −1.35, aeo −1.12. D-031's "uniformly stricter" was the right description.
+
+**What still stands from D-043.** The cap shaped v2's own history (18 of 48 rounds); the claim lists mix real problems with general facts; and the criterion scores cluster near 6. Those are the reasons for v3, and they don't depend on the refuted guess.
+
+**Expectation for the v3 measurement.** These 12 texts contain real unsupported statements, so v3 should also score their accuracy low. The test of v3 is whether scores respond to fixes and whether repeat reviews agree, not whether the first numbers are higher. `docs/SCORING-V3.md` section 1 is corrected.
