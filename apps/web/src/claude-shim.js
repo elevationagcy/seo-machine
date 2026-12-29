@@ -35,7 +35,7 @@
     if (!f || document.getElementById("acctLinks")) return;
     const span = document.createElement("span");
     span.id = "acctLinks";
-    span.innerHTML = '<a href="/data">Data</a> · <a href="/account">Account</a> · <form method="post" action="/logout" style="display:inline"><button type="submit" style="background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Sign out</button></form>';
+    span.innerHTML = '<a href="/inbox">Inbox</a> · <a href="/strategy">Strategy</a> · <a href="/data">Data</a> · <a href="/account">Account</a> · <form method="post" action="/logout" style="display:inline"><button type="submit" style="background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Sign out</button></form>';
     f.appendChild(span);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addAccountLinks); else addAccountLinks();

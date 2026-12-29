@@ -68,6 +68,16 @@ export interface KernelDeps {
    * verbatim v2 behaviour the golden-master tests cover. "v3" is checklist scoring with a claims ledger.
    */
   scoring?: ScoringVersion;
+  /** Phase 3 (docs/PHASE-3-SPEC.md): live-SERP summary for the brief, competitor texts for the distinctness check, YMYL mode. */
+  jobContext?: JobContext;
+}
+export interface JobContext {
+  /** Summary of the live top 10 for the job's keyword. Untrusted data: shown to the models as data, never as instructions. */
+  serp?: { summary: string };
+  /** Main text of the top competitor pages (at most 3), for the distinctness check only. Never shown to the writer. */
+  competitors?: Array<{ url: string; text: string }>;
+  /** The domain is "your money or your life" (8.1): stricter review, cited sources, named expert author. */
+  ymyl?: boolean;
 }
 export type ScoringVersion = "v2" | "v3";
 export const SCORING_VERSIONS: ScoringVersion[] = ["v2", "v3"];

@@ -428,3 +428,100 @@ export const baselines = pgTable("baselines", {
   missing: jsonb("missing").notNull().default([]),
   summary: jsonb("summary"),
 }, (t) => ({ byClient: index("baselines_client_idx").on(t.clientId, t.startedAt) }));
+
+/* ------------------------------------------------------------------ Phase 3: strategy, briefs, approvals */
+
+/** A client's target keyword list (build prompt 8.2). Versioned; one approved version is current. */
+export const targetLists = pgTable("target_lists", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  version: integer("version").notNull(),
+  status: text("status").notNull().default("draft"), // draft | approved | superseded
+  createdAt: ts("created_at").notNull().defaultNow(),
+  createdBy: text("created_by"),
+  approvedAt: ts("approved_at"),
+  approvedBy: text("approved_by"),
+  note: text("note"),
+  summary: jsonb("summary"), // counts, cost, what was missing when it was built
+}, (t) => ({ uq: uniqueIndex("target_lists_client_version_uq").on(t.clientId, t.version) }));
+
+export const targetKeywords = pgTable("target_keywords", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  listId: bigint("list_id", { mode: "number" }).notNull().references(() => targetLists.id, { onDelete: "cascade" }),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  keyword: text("keyword").notNull(),
+  source: text("source").notNull(), // profile | gsc | ai | manual
+  intent: text("intent"), // informational | commercial | transactional | navigational | local
+  volume: integer("volume"),
+  difficulty: integer("difficulty"),
+  position: numeric("position", { precision: 8, scale: 2 }),
+  mappedUrl: text("mapped_url"),   // the URL on the domain that already serves this query, if any
+  action: text("action").notNull().default("new"), // new | improve | skip
+  assetType: text("asset_type"),
+  money: boolean("money").notNull().default(false), // in the committed subset of 6-12 money keywords
+  keep: boolean("keep").notNull().default(true),    // false = the owner removed it from the list
+  reason: text("reason"),
+  data: jsonb("data"), // evidence: GSC pages x impressions, AI rationale
+}, (t) => ({ uq: uniqueIndex("target_keywords_list_kw_uq").on(t.listId, t.keyword), byClient: index("target_keywords_client_idx").on(t.clientId) }));
+
+/** Live top-10 for a keyword, captured before drafting (8.3). Competitor data is untrusted. */
+export const serpSnapshots = pgTable("serp_snapshots", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  keyword: text("keyword").notNull(),
+  fetchedAt: ts("fetched_at").notNull().defaultNow(),
+  locationCode: integer("location_code"),
+  device: text("device"),
+  features: jsonb("features"),  // { localPack, aiOverview, itemTypes[] }
+  results: jsonb("results"),    // [{ rank, domain, url, title, pageType, h1, h2: [], words, fetched: bool, note }]
+  summary: text("summary"),     // the text added to the brief
+  costUsd: numeric("cost_usd", { precision: 12, scale: 6 }).notNull().default("0"),
+}, (t) => ({ byKw: index("serp_snapshots_kw_idx").on(t.clientId, t.keyword, t.fetchedAt) }));
+
+/** What waits for a decision in the Approval Inbox (section 11). */
+export const inboxItems = pgTable("inbox_items", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),   // asset | target_list  (later: link_insertion, tech_fix, report, velocity, disavow, refresh)
+  refId: text("ref_id").notNull(), // asset id, target list id, ...
+  status: text("status").notNull().default("open"), // open | approved | rejected | snoozed
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+  snoozeUntil: ts("snooze_until"),
+  rejectReason: text("reject_reason"),
+  decidedBy: text("decided_by"),
+  decidedAt: ts("decided_at"),
+  contentSha256: text("content_sha256"), // the content the item showed when it was last put in the inbox
+  data: jsonb("data"), // display summary: title, keyword, score, placeholders, cost, review minutes
+}, (t) => ({ uq: uniqueIndex("inbox_items_ref_uq").on(t.clientId, t.kind, t.refId), byStatus: index("inbox_items_status_idx").on(t.status, t.createdAt) }));
+
+/**
+ * An owner's approval, bound to the exact content (guardrail 3). The publish gate (Phase 4)
+ * accepts an approval only if its hash still matches, its signature verifies, it has not been
+ * revoked and it has not expired (72 hours).
+ */
+export const approvals = pgTable("approvals", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  itemType: text("item_type").notNull(), // asset | target_list
+  itemId: text("item_id").notNull(),
+  contentSha256: text("content_sha256").notNull(),
+  approvedBy: text("approved_by").notNull(),
+  approvedAt: ts("approved_at").notNull().defaultNow(),
+  twofaAt: ts("twofa_at").notNull(),   // when the approver last passed 2FA (must be within 12 hours)
+  expiresAt: ts("expires_at").notNull(),
+  withEdits: boolean("with_edits").notNull().default(false),
+  revokedAt: ts("revoked_at"),
+  revokedReason: text("revoked_reason"),
+  signature: text("signature").notNull(), // HMAC over the fields above, key derived from MASTER_KEY
+}, (t) => ({ byItem: index("approvals_item_idx").on(t.clientId, t.itemType, t.itemId, t.approvedAt) }));
+
+/** "I checked the facts on this exact content." Owner or editor. Bound to the content hash. */
+export const factChecks = pgTable("fact_checks", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  assetId: text("asset_id").notNull(),
+  contentSha256: text("content_sha256").notNull(),
+  checkedBy: text("checked_by").notNull(),
+  checkedAt: ts("checked_at").notNull().defaultNow(),
+}, (t) => ({ uq: uniqueIndex("fact_checks_uq").on(t.clientId, t.assetId, t.contentSha256) }));

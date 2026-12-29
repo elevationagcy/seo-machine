@@ -20,6 +20,7 @@ import { scoped } from "../db/client.js";
 import type { Config } from "../config.js";
 import { liveSample } from "../llm/factory.js";
 import { claimJob, cleanMockFlags, finishJob, getMockWindow, getRunnerState, recoverOrphans, runnableJobs, updateMockWindow } from "../repo/jobs.js";
+import { prepareJobContext } from "../serp/brief.js";
 import { runJob, type StreamSink } from "./run-job.js";
 import type { Alerter } from "../alerts.js";
 import { checkBudget, withBudget } from "../budgets.js";
@@ -103,7 +104,9 @@ export async function startWorker(cfg: Config, raw: pg.Pool, opts: { dispatchMs?
       const onMockWindow = mock ? (after: Record<string, unknown>) => updateMockWindow(pool, shared, after) : undefined;
       log(`[worker] job ${id} started (${mock ? "mock" : "live"})`);
       const mockDelayMs = !mock ? 0 : Number(job.mockFlags?.__SERVER_MOCK_DELAY_MS__) || Number(process.env.SERVER_MOCK_DELAY_MS) || 0;
-      const out = await runJob({ pool: jobPool, sysPool: pool, job, sample, windowFlags, onMockWindow, mockDelayMs, stream, log, budgetState });
+      // Phase 3: the live-SERP brief, competitor texts and YMYL flag (never for mock jobs; never throws)
+      const jobContext = mock ? undefined : await prepareJobContext({ cfg, q: jobPool, sys: pool, log }, { clientId, keyword: job.keyword, assetType: job.assetType, mode: job.mode });
+      const out = await runJob({ pool: jobPool, sysPool: pool, job, sample, windowFlags, onMockWindow, mockDelayMs, stream, log, budgetState, jobContext });
       log(`[worker] job ${id} ${out.status}${out.pauseReason ? " (" + out.pauseReason + ")" : ""}, scoring ${out.scoring}`);
       const cost = Number((await pool.query("SELECT cost_usd::float AS c, asset_id FROM jobs WHERE id = $1", [id])).rows[0]?.c ?? 0);
       await audit(pool, { actorType: "job", actorId: id, action: out.status === "done" ? "job.done" : "job.paused." + (out.pauseReason ?? "error"), clientId, target: job.keyword ?? null, reason: out.pauseMessage ?? null, costUsd: cost, outputs: { mock, scoring: out.scoring } });

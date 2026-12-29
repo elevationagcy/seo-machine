@@ -80,7 +80,9 @@ export async function advanceBaseline(d: DataDeps, b: BaselineRow): Promise<Base
   await run("pagespeed", () => viaConnector(d, b.clientId, "pagespeed", () => syncPagespeed(d, b.clientId)));
   await run("ranks_post", () => viaConnector(d, b.clientId, "ranks", () => postRankChecks(d, b.clientId)));
   // inspections and rank results may take more than one pass
-  const inspection = await syncInspection(d, b.clientId).catch((e: any) => ({ error: String(e?.message ?? e) }));
+  // through runConnector, so the Data page's "Index status" row reflects this run too
+  const insp = await runConnector(d, b.clientId, "inspection", () => syncInspection(d, b.clientId));
+  const inspection: any = insp.ok ? insp.detail : { error: insp.error ?? "failed" };
   const ranks = await collectRankChecks(d, b.clientId).catch((e: any) => ({ error: String(e?.message ?? e) }));
   const pendingUrls = Number((await d.q.query("SELECT count(*)::int AS n FROM tracked_urls WHERE client_id = $1 AND in_sitemap AND last_inspected_at IS NULL", [b.clientId])).rows[0].n);
   const pendingRanks = Number((await d.q.query("SELECT count(*)::int AS n FROM dfs_tasks WHERE client_id = $1 AND status = 'posted'", [b.clientId])).rows[0].n);

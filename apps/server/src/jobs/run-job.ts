@@ -30,6 +30,8 @@ export interface RunJobOptions {
   /** system scope, only for the global queue state when the job ends (defaults to pool) */
   sysPool?: pg.Pool;
   job: any;
+  /** Phase 3: live-SERP summary, competitor texts and YMYL mode for this job (live jobs only; see serp/brief.ts). */
+  jobContext?: import("@seo/kernel").JobContext;
   /** null = use the kernel's MockLLM (the v2 mock) */
   sample: SampleFn | null;
   windowFlags?: Record<string, unknown>;
@@ -162,6 +164,7 @@ export async function runJob(o: RunJobOptions): Promise<RunJobResult> {
   let dirty = false; let saving: Promise<unknown> | null = null; let stopSeen = false;
   const K = createKernel({
     store, sample: o.sample, runSettings: { target: runSettings.target, maxRounds: runSettings.maxRounds }, windowFlags: o.windowFlags, scoring,
+    ...(o.sample && o.jobContext ? { jobContext: o.jobContext } : {}),
     onChange: () => { dirty = true; },
     toast: (m) => log(`[job ${job.id}] ${m}`),
   });

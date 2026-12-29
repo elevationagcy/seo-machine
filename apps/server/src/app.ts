@@ -22,12 +22,16 @@ import { JobError, clearFinished, createJob, getJob, getRunnerState, listJobs, r
 import { clientIp, Limiter, loadAuth, registerAuthRoutes } from "./routes/auth.js";
 import { registerAccountRoutes } from "./routes/account.js";
 import { registerDataRoutes } from "./routes/data.js";
+import { registerStrategyRoutes } from "./routes/strategy.js";
+import { registerInboxRoutes } from "./routes/inbox.js";
+import { checkJobGate } from "./serp/gate.js";
+import type { SampleFn } from "@seo/kernel";
 import { dataClients, type DataClients } from "./data/factory.js";
 import { clientStatus } from "./clients.js";
 import { checkBudget, type BudgetCheck } from "./budgets.js";
 import type { Alerter } from "./alerts.js";
 
-export interface AppDeps { cfg: Config; pool: pg.Pool; redis: Redis | null; webDist?: string | null; mk?: MasterKey; alerter?: Alerter | null; data?: DataClients }
+export interface AppDeps { cfg: Config; pool: pg.Pool; redis: Redis | null; webDist?: string | null; mk?: MasterKey; alerter?: Alerter | null; data?: DataClients; /** tests: a scripted AI for the strategy and inbox pages */ sample?: SampleFn | null }
 
 declare module "fastify" { interface FastifyRequest { db: pg.Pool } }
 
@@ -119,7 +123,11 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
 
   registerAuthRoutes(app, { sys, redis, mk, limiter });
   registerAccountRoutes(app, { cfg, sys, raw, redis, mk, alerter: d.alerter ?? null, owner, who, limiter });
-  registerDataRoutes(app, { cfg, sys, redis, alerter: d.alerter ?? null, data: d.data ?? dataClients(cfg), who });
+  const dataClientsForPages = d.data ?? dataClients(cfg);
+  registerDataRoutes(app, { cfg, sys, redis, alerter: d.alerter ?? null, data: dataClientsForPages, who });
+  const pageDeps = { cfg, sys, redis, mk, alerter: d.alerter ?? null, data: dataClientsForPages, who, sample: d.sample };
+  registerStrategyRoutes(app, pageDeps);
+  registerInboxRoutes(app, pageDeps);
 
   /* ---- API ---- */
   app.get("/api/health", async () => {
@@ -224,6 +232,11 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
     if (!mock) {
       const b: BudgetCheck = await checkBudget(sys, String(spec.clientId ?? ""));
       if (!b.ok) return reply.code(409).send({ error: { code: "budget_reached", message: b.message } });
+    }
+    if (!mock) {
+      // Intent and cannibalisation gate (8.4): docs/PHASE-3-SPEC.md part B
+      const g = await checkJobGate(req.db, sys, cfg, spec);
+      if (!g.ok) return reply.code(409).send({ error: { code: g.code ?? "overlap", message: g.message ?? "This keyword overlaps an existing page.", evidence: g.evidence ?? null } });
     }
     const job = await createJob(req.db, spec, { mock });
     nudge();

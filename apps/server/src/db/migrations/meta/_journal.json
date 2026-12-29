@@ -50,6 +50,20 @@
       "when": 1797491323310,
       "tag": "0006_phase2_security",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798532853000,
+      "tag": "0007_phase3_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798532864689,
+      "tag": "0008_phase3_security",
+      "breakpoints": true
     }
   ]
 }
