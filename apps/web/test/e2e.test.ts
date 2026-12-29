@@ -188,6 +188,43 @@ describe("v2 screens on the server", () => {
     await page.context().close();
   }, 120000);
 
+  it("a refused overlap asks for a reason, and sends it only when one is given", async () => {
+    const page = await openPage();
+    const sent: any[] = [];
+    // Test mode skips the server's overlap check, so the first answer is played back here; the second request goes to the real server.
+    await page.route("**/api/jobs", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const body = route.request().postDataJSON(); sent.push(body);
+      if (!body.overlapDecision) return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: { code: "overlap", message: "Google already shows a page of this site for this search: https://x.example/page (9 impressions).", overridable: true } }) });
+      return route.continue();
+    });
+    const before = (await pool.query("SELECT count(*)::int AS n FROM jobs")).rows[0].n;
+    const queue = async () => {
+      await nav(page, "keywords");
+      const kw = (await pool.query("SELECT data FROM clients WHERE id = 'monetize-brands'")).rows[0].data.keywords.find((k: any) => k.status === "new" && !k.assetId);
+      await page.locator(`tr[data-kw="${kw.keyword}"] input[type=checkbox]`).check();
+      await page.locator("#queueBtn").click();
+      await page.waitForTimeout(300);
+      if (await page.locator(".dialog button:has-text('Queue anyway')").count()) await page.locator(".dialog button:has-text('Queue anyway')").click();
+      await page.waitForSelector("#overlapDialog[open]", { timeout: 5000 });
+    };
+    await queue();
+    expect(await page.locator("#overlapDialog").innerText()).toContain("https://x.example/page");
+    expect(await page.locator("#overlapConfirm").isDisabled()).toBe(true); // no reason yet
+    await page.locator("#overlapCancel").click();
+    await page.waitForTimeout(400);
+    expect(sent).toHaveLength(1); expect(await page.locator("#overlapDialog").count()).toBe(0);
+    expect((await pool.query("SELECT count(*)::int AS n FROM jobs")).rows[0].n).toBe(before);
+
+    await page.reload(); await page.waitForTimeout(800);
+    await queue();
+    await page.locator("#overlapReason").fill("Different buyers than the existing page");
+    await page.locator("#overlapConfirm").click();
+    await waitFor(async () => (await pool.query("SELECT count(*)::int AS n FROM jobs")).rows[0].n === before + 1, 10000);
+    expect(sent[sent.length - 1]).toMatchObject({ overlapDecision: "new", overlapReason: "Different buyers than the existing page" });
+    await page.unroute("**/api/jobs");
+  }, 60000);
+
   it("a signed-out browser is sent to the sign-in page, and the API refuses it", async () => {
     const page = await openPage();
     await page.locator("#acctLinks button").click();

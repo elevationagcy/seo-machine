@@ -21,6 +21,7 @@ import type pg from "pg";
 import { createKernel, type KernelStore, type SampleFn } from "@seo/kernel";
 import { getRunnerSettings, isScoringMethod, loadClientWorld, patchKeywords, putDoc, type ScoringMethod } from "../repo/docs.js";
 import { checkpointJob, finishJob, type JobOutcome } from "../repo/jobs.js";
+import { forceV2ForYmyl } from "../serp/ymyl.js";
 
 export interface StreamSink { publish(jobId: string, s: { label: string; text: string }): void | Promise<void>; clear(jobId: string): void | Promise<void> }
 
@@ -141,7 +142,8 @@ export async function runJob(o: RunJobOptions): Promise<RunJobResult> {
   const log = o.log ?? (() => {});
   const runSettings = await getRunnerSettings(pool);
   // sample null = the v2 MockLLM (see RunJobOptions.sample): mock jobs always score with v2.
-  const scoring = resolveJobScoring(o.job, { mock: !o.sample, setting: runSettings.scoring });
+  // A YMYL job always scores with v2, whatever the setting or an earlier start recorded (build prompt 8.1; the kernel refuses YMYL with v3).
+  const scoring = forceV2ForYmyl(resolveJobScoring(o.job, { mock: !o.sample, setting: runSettings.scoring }), o.jobContext);
   const job = Object.assign({}, o.job, { scoring });
   const pending: Promise<unknown>[] = [];
   const writeErrors: string[] = [];

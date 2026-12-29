@@ -18,7 +18,7 @@ export interface RunnerState { state: "idle" | "running" | "paused"; pauseReason
 
 const ID_RE = /^job_[A-Za-z0-9_-]{1,80}$/;
 const MODES = new Set(["new", "round", "instruct", "improve", "regenerate"]);
-const SPEC_FIELDS = ["clientId", "clientName", "keywordId", "keyword", "assetType", "mode", "assetId", "pageId", "instructions", "limitFields", "target", "maxRounds", "inferred"];
+const SPEC_FIELDS = ["clientId", "clientName", "keywordId", "keyword", "assetType", "mode", "assetId", "pageId", "instructions", "limitFields", "target", "maxRounds", "inferred", "notOnApprovedList"];
 
 export class JobError extends Error { constructor(public status: number, message: string) { super(message); } }
 

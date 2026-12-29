@@ -25,6 +25,7 @@ import { hashPassword } from "../auth/password.js";
 import { esc, msg, page } from "../web/pages.js";
 import { deleteSession } from "../auth/users.js";
 import type { Limiter } from "./auth.js";
+import { safeNext } from "./auth.js";
 
 export interface AccountDeps {
   cfg: Config; sys: pg.Pool; raw: pg.Pool; redis: Redis | null; mk: MasterKey; alerter: Alerter | null;
@@ -77,7 +78,9 @@ export function registerAccountRoutes(app: FastifyInstance, d: AccountDeps) {
     }
     const row = (await sys.query("SELECT totp_secret_enc, totp_last_counter FROM users WHERE id = $1", [u.id])).rows[0];
     const step = row?.totp_secret_enc ? verifyTotp(openTotp(d.mk, u.id, row.totp_secret_enc), String(req.body?.code ?? ""), Number(row.totp_last_counter)) : null;
-    const next = String(req.body?.next ?? "/account").startsWith("/account") ? String(req.body?.next ?? "/account") : "/account";
+    // back to the page that asked for the code (Account, Strategy, Inbox, Data); safeNext keeps it on this site
+    const wanted = safeNext(req.body?.next ?? "/account");
+    const next = /^\/(account|strategy|inbox|data)(\/|\?|$)/.test(wanted) ? wanted : "/account";
     if (step === null || !(await sys.query("UPDATE users SET totp_last_counter = $2 WHERE id = $1 AND totp_last_counter < $2", [u.id, step])).rowCount) {
       await audit(sys, { ...who(req), action: "auth.reverify.failed" });
       return reply.redirect("/account/verify?e=1&next=" + encodeURIComponent(next));

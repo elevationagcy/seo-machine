@@ -18,7 +18,7 @@
     const r = await fetch(path, { method, headers: body !== undefined ? { "Content-Type": "application/json" } : {}, body: body !== undefined ? JSON.stringify(body) : undefined, credentials: "same-origin", cache: "no-store" });
     let j = null; try { j = await r.json(); } catch (e) { /* empty body */ }
     if (r.status === 401) signedOut();
-    if (!r.ok) { const err = (j && j.error) || {}; throw { code: err.code || "http_" + r.status, message: err.message || "HTTP " + r.status, status: r.status }; }
+    if (!r.ok) { const err = (j && j.error) || {}; throw { code: err.code || "http_" + r.status, message: err.message || "HTTP " + r.status, status: r.status, overridable: err.overridable === true }; }
     return j;
   }
 

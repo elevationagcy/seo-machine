@@ -21,11 +21,15 @@
  * Scoring v3 (docs/SCORING-V3.md, D-043) is a second variant: createKernel({ scoring: "v3" })
  * evaluates the same verbatim source with src/scoring-v3.js added by asserted patches
  * (src/scoring-v3-patches.ts). The default ("v2") variant evaluates the source unchanged.
+ *
+ * A job context (docs/PHASE-3-SPEC.md Part K) adds a live-SERP summary, competitor texts or YMYL
+ * mode, each by its own asserted patches (src/job-context.ts). Without one nothing is patched.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DOMParser } from "linkedom";
+import { applyJobContextPatches, JOB_FEATURE_FILES, normaliseJobContext, variantKey, type JobFeature } from "./job-context.js";
 import { applyV3Patches } from "./scoring-v3-patches.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -68,17 +72,24 @@ export interface KernelDeps {
    * verbatim v2 behaviour the golden-master tests cover. "v3" is checklist scoring with a claims ledger.
    */
   scoring?: ScoringVersion;
-  /** Phase 3 (docs/PHASE-3-SPEC.md): live-SERP summary for the brief, competitor texts for the distinctness check, YMYL mode. */
+  /**
+   * Phase 3 (docs/PHASE-3-SPEC.md): live-SERP summary for the brief, competitor texts for the distinctness check, YMYL mode.
+   * Empty fields count as absent; with none present the kernel is exactly the default one. ymyl needs scoring "v2" (createKernel throws otherwise).
+   */
   jobContext?: JobContext;
 }
 export interface JobContext {
-  /** Summary of the live top 10 for the job's keyword. Untrusted data: shown to the models as data, never as instructions. */
+  /** Summary of the live top 10 for the job's keyword. Untrusted data: cleaned, capped at 6,000 characters and shown to the models as data, never as instructions. */
   serp?: { summary: string };
-  /** Main text of the top competitor pages (at most 3), for the distinctness check only. Never shown to the writer. */
+  /** Main text of the top competitor pages (the first 3 with text, 40,000 characters each), for the distinctness check only. The text is never in a prompt; the URL is named in a finding. */
   competitors?: Array<{ url: string; text: string }>;
   /** The domain is "your money or your life" (8.1): stricter review, cited sources, named expert author. */
   ymyl?: boolean;
+  /** The owner's approved outside sources for a YMYL client (config/owner.yaml approved_source_list). Used only with ymyl; when given, it replaces any list on the client record, which an editor could change. */
+  approvedSources?: string[];
 }
+/** On a scored version and its history entry when the job has competitor texts: 5-word shingle similarity (0 to 1, two decimals), in the order given. */
+export interface CompetitorSimilarity { url: string; score: number }
 export type ScoringVersion = "v2" | "v3";
 export const SCORING_VERSIONS: ScoringVersion[] = ["v2", "v3"];
 
@@ -110,6 +121,7 @@ export interface V3Scored {
   scoring: "v3";
   scores: Record<string, number>; rawScores: Record<string, number>; overall: number; caps: string[];
   lint: any[]; placeholders: any[]; words: number; similarity: any;
+  competitorSimilarity?: CompetitorSimilarity[];
   claims: V3VerifiedClaim[]; openClaims: number;
   ledger: { fabricated: number; unsupported: number; stretch: number; unverified: number; accuracyBefore: number; accuracyAfter: number };
 }
@@ -149,15 +161,28 @@ export interface Kernel {
   };
 }
 
-// One cached factory per scoring variant: "v2" evaluates dist/kernel-source.js exactly as it is;
-// "v3" evaluates the same text with src/scoring-v3.js added by asserted patches (scoring-v3-patches.ts).
-const factories = new Map<ScoringVersion, (deps: any) => Kernel>();
-
-function getFactory(scoring: ScoringVersion = "v2"): (deps: any) => Kernel {
-  const cached = factories.get(scoring);
-  if (cached) return cached;
+/**
+ * The source text a kernel variant evaluates: "v2" is dist/kernel-source.js exactly as it is; "v3" is
+ * the same text with src/scoring-v3.js added by asserted patches; each job-context feature adds its own
+ * patches on top. It never contains a job's data.
+ * @internal exported for the tests
+ */
+export function kernelSource(scoring: ScoringVersion = "v2", features: readonly JobFeature[] = []): string {
   const v2Source = readFileSync(SOURCE_PATH, "utf8");
   const source = scoring === "v3" ? applyV3Patches(v2Source, readFileSync(V3_SOURCE_PATH, "utf8")) : v2Source;
+  if (!features.length) return source;
+  const added = Object.fromEntries(features.map((f) => [f, readFileSync(join(HERE, JOB_FEATURE_FILES[f]), "utf8")]));
+  return applyJobContextPatches(source, features, added);
+}
+
+// One cached factory per (scoring, job-context features): see variantKey. The per-job data is passed in deps.
+const factories = new Map<string, (deps: any) => Kernel>();
+
+function getFactory(scoring: ScoringVersion, features: readonly JobFeature[]): (deps: any) => Kernel {
+  const key = variantKey(scoring, features);
+  const cached = factories.get(key);
+  if (cached) return cached;
+  const source = kernelSource(scoring, features);
   // Classic-script (sloppy mode) semantics, like the browser <script> v2 ran in.
   // The prelude declares the browser globals the core reads; the epilogue swaps in the
   // server's toast and returns the core's namespaces.
@@ -174,7 +199,7 @@ function getFactory(scoring: ScoringVersion = "v2"): (deps: any) => Kernel {
   ].join("\n");
   // eslint-disable-next-line no-new-func
   const factory = new Function("__deps", prelude + "\n" + source + "\n" + epilogue) as (deps: any) => Kernel;
-  factories.set(scoring, factory);
+  factories.set(key, factory);
   return factory;
 }
 
@@ -187,6 +212,8 @@ const nullStore: KernelStore = {
 export function createKernel(deps: KernelDeps = {}): Kernel {
   const scoring: ScoringVersion = deps.scoring ?? "v2";
   if (!SCORING_VERSIONS.includes(scoring)) throw new Error(`createKernel: unknown scoring ${JSON.stringify(scoring)} (expected one of ${SCORING_VERSIONS.join(", ")})`);
+  const job = normaliseJobContext(deps.jobContext);
+  if (job.data.ymyl && scoring !== "v2") throw new Error(`createKernel: YMYL mode (jobContext.ymyl) works with scoring "v2" only, not ${JSON.stringify(scoring)}. Create the kernel for a YMYL job with scoring "v2".`);
   const runSettings = deps.runSettings ?? { target: 9.0, maxRounds: 3 };
   const ls = new Map<string, string>([["seoam:runSettings", JSON.stringify(runSettings)]]);
   const localStorage = {
@@ -198,7 +225,7 @@ export function createKernel(deps: KernelDeps = {}): Kernel {
   };
   const onChange = deps.onChange ?? (() => {});
   const win: Record<string, unknown> = Object.assign({}, deps.windowFlags ?? {});
-  const k = getFactory(scoring)({
+  const k = getFactory(scoring, job.features)({
     window: win,
     // The pipeline only touches the DOM inside a requestAnimationFrame callback that updates
     // the live-output panel; on the server there is no panel, so the callback never runs.
@@ -209,6 +236,7 @@ export function createKernel(deps: KernelDeps = {}): Kernel {
     store: deps.store ?? nullStore,
     App: { requestRender: onChange, updateAiStatus: () => {} },
     toast: deps.toast ?? (() => {}),
+    jobContext: job.data, // read only by the job-context added sources
   });
   if (deps.sample) k.AI.setSample(deps.sample);
   k.window = win;

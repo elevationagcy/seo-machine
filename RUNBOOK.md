@@ -408,3 +408,26 @@ Search Console and GA4 data are always a few days behind; that's how Google repo
 - **DataForSEO error 40100**: wrong login or API password. Check the API Access page and run `install.sh --dataforseo` again.
 - **DataForSEO error 40200 or 40210**: the balance is used up. Top up in the DataForSEO dashboard; checks resume on their own.
 - **Lost or leaked key file**: in Google Cloud, Service accounts > `seo-machine` > Keys, delete the old key, create a new one (step 1.5) and install it with step 1.6. The old one stops working at once.
+
+
+## Phase 3: strategy and inbox
+
+**1. Install the new version.** Put `seo-machine-3.zip` (from the build chat) in your Downloads folder, then paste this into Terminal on your Mac. It asks for the server password twice. Your data, keys and passwords are kept; it adds the new tables by itself.
+
+```bash
+scp ~/Downloads/seo-machine-3.zip root@186.242.209.46:/root/ && ssh -t root@186.242.209.46 'apt-get install -y -qq unzip >/dev/null && mkdir -p /opt/seo && unzip -oq /root/seo-machine-3.zip -d /opt/seo && bash /opt/seo/seo-machine/deploy/install.sh'
+```
+
+It ends with "Done." If it stops with a red **STOPPED** line, send that screen to the build chat.
+
+**2. Build the target list.** Open https://seo.monetizebrands.com/strategy?client=monetize-brands and press **Build a target list**. It shows the cost first (about $0.31: search volume, difficulty and two AI passes). Confirm. The page refreshes itself; it takes a minute or two.
+
+**3. Tidy the draft.** For each row you can untick **Keep** (it won't be tracked or written), tick **Money** (the searches that bring paying clients), and change the action (new page, improve an existing page, skip) and the page type. Add a keyword with the box under the table. The page shows what tracking the kept keywords will cost per month.
+
+**4. Approve.** Tick 6 to 12 money keywords and press **Approve**. If it asks for your authenticator code, enter it; you come back to the Strategy page, then press Approve again. From then on rank tracking follows this list and the unrelated searches stop.
+
+**5. Write one page.** On the Keywords screen, queue one keyword from the list and press Start on the Run screen. If the site already shows a page for that search, a box explains which page and asks for a reason before it will write a new one.
+
+**6. Review it in the Inbox.** Open https://seo.monetizebrands.com/inbox. Open the item, read it against the highlighted facts and claims, tick the fact check, then approve, approve with edits, reject or snooze. Approving does **not** publish anything yet; publishing is the next phase.
+
+**YMYL clients (Consult Pros).** Before activating one, fill `approved_source_list` for it in `config/owner.yaml` with the official sites its pages may cite (for example `[dhcs.ca.gov, carf.org]`), then run the install command again.

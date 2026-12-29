@@ -396,3 +396,27 @@ The provisional rank list comes from the top 50 Search Console queries, which in
 - The "Facts to add" report (D-044). The checks that failed on every review (results without a period, placeholders, name and contact details, attributable proof) are mostly profile gaps, which that report lists.
 
 **Consequence to design around in Phase 3.** Under v2 no page has reached 8.0 (best kept score 7.6), so "passed" is not a usable gate on its own. The Approval Inbox should sort by the concrete findings (fabricated or unsupported claims listed, placeholders left, automatic-check failures) with the score shown as a rough guide.
+
+### D-052 Phase 2 treated as approved; Phase 3 built with four helper agents
+**Date:** 29 December 2026. The owner had done the Phase 2 setup, asked me to check the connections, and wrote "yes lets build netlify publishing before wordpress and we'll do wordpress right after." I checked the Data page on the server (five connections OK, baseline complete) and took that message as approval to continue. Phase 3 comes before publishing in the build prompt and the publish gate needs its approvals, so Phase 3 was built first. Spec: `docs/PHASE-3-SPEC.md`; report: `docs/PHASE-3-REPORT.md`.
+
+### D-053 Publishing order: Netlify, then WordPress; the site adapter is static HTML
+**Date:** 29 December 2026. Owner's choice. monetizebrands.com is plain HTML in `elevationagcy/monetizebrands-site` (no content folder or frontmatter), so the Netlify connector for it writes a whole `.html` page from the site's own header, footer and CSS, on a branch, and opens a pull request. The owner's rule is recorded here verbatim: "Don't push to main until I approve the preview link, because pushes to main can go live automatically." The machine never pushes to `main`; a merge happens only through the publish gate.
+
+### D-054 Approvals are signed and tied to the text
+**Date:** 29 December 2026. HMAC-SHA256, key = HKDF-SHA256(master key, info `seo-approval-v1`). Signed: client, item type, item id, content SHA-256 (of `asset.final` only, canonical JSON, NFC), approver, approved-at, 2FA-at, expires-at (72 h), with-edits. Revoking erases the signature. The build prompt's guardrail 3 also wants the target URL in the authorization; that is not known at approval time, so Phase 4 signs a second, publish-time authorization that includes it.
+
+### D-055 After a target list is approved, it alone drives rank tracking
+**Date:** 29 December 2026. Kept keywords are tracked; others stop, except ones the owner added by hand. The daily refresh stops adding Search Console and profile keywords once a list is approved. Reason: the automatic top-50 list had filled with unrelated searches (D-049), and tracking costs about $0.18 per keyword per month.
+
+### D-056 The overlap gate can be overridden only off the approved list, with a reason
+**Date:** 29 December 2026. On the approved list the owner has already decided (new, improve, skip), so the list's action stands and a reason does not override it. Off the list, "write a new page" needs a typed reason; the reason and the person are in the audit log. Jobs for keywords off the list carry `notOnApprovedList`, set from the server's check only.
+
+### D-057 Review records are server-owned for non-owners
+**Date:** 29 December 2026. `PUT /api/docs/assets/:id` keeps the stored `history`, `bestRound`, `before`, `after` and `ymyl` when the caller is not the owner. An editor could otherwise remove listed claims or YMYL findings before the owner approves. The content hash covers only the text, so this had to be closed separately. Phase 4's gate still never trusts display fields.
+
+### D-058 YMYL approved sources come from config/owner.yaml
+**Date:** 29 December 2026. `clients[].approved_source_list` is passed to the kernel in the job context and replaces any list on the client record (which editors can change). An unfilled `TODO(owner)` counts as an empty list: the page may then cite only the client's own documents. Consult Pros needs this filled before it is activated.
+
+### D-059 DataForSEO Standard-queue price estimate corrected to $0.0066
+**Date:** 29 December 2026. dataforseo.com/pricing/serp/google-organic-serp-api now lists $0.0012 for the first 10 results and $0.0006 per further 10, so depth 100 is $0.0066 (was estimated at $0.006). Only the pre-check estimate changes; recorded costs are the API's own figures.

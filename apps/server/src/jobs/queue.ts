@@ -21,6 +21,7 @@ import type { Config } from "../config.js";
 import { liveSample } from "../llm/factory.js";
 import { claimJob, cleanMockFlags, finishJob, getMockWindow, getRunnerState, recoverOrphans, runnableJobs, updateMockWindow } from "../repo/jobs.js";
 import { prepareJobContext } from "../serp/brief.js";
+import { syncInbox } from "../inbox/sync.js";
 import { runJob, type StreamSink } from "./run-job.js";
 import type { Alerter } from "../alerts.js";
 import { checkBudget, withBudget } from "../budgets.js";
@@ -108,6 +109,8 @@ export async function startWorker(cfg: Config, raw: pg.Pool, opts: { dispatchMs?
       const jobContext = mock ? undefined : await prepareJobContext({ cfg, q: jobPool, sys: pool, log }, { clientId, keyword: job.keyword, assetType: job.assetType, mode: job.mode });
       const out = await runJob({ pool: jobPool, sysPool: pool, job, sample, windowFlags, onMockWindow, mockDelayMs, stream, log, budgetState, jobContext });
       log(`[worker] job ${id} ${out.status}${out.pauseReason ? " (" + out.pauseReason + ")" : ""}, scoring ${out.scoring}`);
+      // Phase 3 part C: put the finished asset in the Approval Inbox. Not awaited and its errors only logged, so it can never fail or delay a job; opening the inbox syncs again anyway.
+      void syncInbox(jobPool, pool, clientId).catch((e) => log(`[worker] inbox sync after ${id} failed: ${e?.message ?? e}`));
       const cost = Number((await pool.query("SELECT cost_usd::float AS c, asset_id FROM jobs WHERE id = $1", [id])).rows[0]?.c ?? 0);
       await audit(pool, { actorType: "job", actorId: id, action: out.status === "done" ? "job.done" : "job.paused." + (out.pauseReason ?? "error"), clientId, target: job.keyword ?? null, reason: out.pauseMessage ?? null, costUsd: cost, outputs: { mock, scoring: out.scoring } });
       if (alerter && out.status === "paused" && (out.pauseReason === "error" || out.pauseReason === "budget")) {

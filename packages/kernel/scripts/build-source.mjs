@@ -68,3 +68,7 @@ console.log(`kernel-source.js: ${source.length} chars, sha256 ${manifest.output.
 // the v2 variant and its hashes stay exactly as above.
 copyFileSync(join(ROOT, "src", "scoring-v3.js"), join(ROOT, "dist", "scoring-v3.js"));
 console.log("scoring-v3.js copied to dist/");
+
+// Job context (docs/PHASE-3-SPEC.md Part K): the added source of each feature, read at runtime the same way.
+for (const f of ["job-context-serp.js", "job-context-competitors.js", "job-context-ymyl.js"]) copyFileSync(join(ROOT, "src", f), join(ROOT, "dist", f));
+console.log("job-context-*.js copied to dist/");

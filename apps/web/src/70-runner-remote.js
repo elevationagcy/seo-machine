@@ -52,9 +52,47 @@ const Runner = (() => {
     const job = Object.assign({ id: uid("job_"), status: "waiting", mode: "new", createdAt: nowIso(), ctx: null, error: "" }, spec);
     acted(); R.jobs.push(job); pendingIds.add(job.id);
     changed();
-    S.api("POST", "/api/jobs", Object.assign({}, job, { mock: !!caps.mock }))
-      .then(() => S.poll(), (e) => { pendingIds.delete(job.id); R.jobs = R.jobs.filter((x) => x.id !== job.id); apiError("Could not queue \"" + (job.keyword || "job") + "\"", e); changed(); });
+    const drop = () => { pendingIds.delete(job.id); R.jobs = R.jobs.filter((x) => x.id !== job.id); changed(); };
+    const send = (extra) => S.api("POST", "/api/jobs", Object.assign({}, job, { mock: !!caps.mock }, extra || {}));
+    send().then(() => S.poll(), (e) => {
+      // The server found a page of this site already showing for the keyword. A new page is still
+      // allowed when the person gives a reason; the reason is recorded in the audit log.
+      if (e && e.code === "overlap" && e.overridable) {
+        return askOverlapReason(job.keyword, e.message).then((reason) => {
+          if (!reason) return drop();
+          return send({ overlapDecision: "new", overlapReason: reason }).then(() => S.poll(), (e2) => { drop(); apiError("Could not queue \"" + (job.keyword || "job") + "\"", e2); });
+        });
+      }
+      drop(); apiError("Could not queue \"" + (job.keyword || "job") + "\"", e);
+    });
     return job;
+  }
+
+  /** Ask why a new page is wanted although the site already shows for this search. Resolves to the reason, or "" when cancelled. */
+  function askOverlapReason(keyword, message) {
+    return new Promise((resolve) => {
+      const dlg = document.createElement("dialog");
+      dlg.id = "overlapDialog";
+      dlg.style.cssText = "max-width:min(560px,92vw);border:1px solid #ccc;border-radius:10px;padding:18px;font:inherit";
+      const h = document.createElement("h3"); h.textContent = "This site already shows for \"" + (keyword || "this search") + "\""; h.style.margin = "0 0 8px";
+      const p = document.createElement("p"); p.textContent = message; p.style.cssText = "margin:0 0 12px;overflow-wrap:anywhere";
+      const lab = document.createElement("label"); lab.textContent = "To write a new page anyway, say why (kept in the audit log):"; lab.style.display = "block";
+      const ta = document.createElement("textarea"); ta.id = "overlapReason"; ta.rows = 3; ta.maxLength = 500; ta.style.cssText = "width:100%;box-sizing:border-box;margin:6px 0 12px;font:inherit";
+      lab.appendChild(ta);
+      const row = document.createElement("div"); row.style.cssText = "display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap";
+      const cancel = document.createElement("button"); cancel.type = "button"; cancel.id = "overlapCancel"; cancel.textContent = "Cancel"; cancel.style.minHeight = "40px";
+      const ok = document.createElement("button"); ok.type = "button"; ok.id = "overlapConfirm"; ok.textContent = "Write a new page"; ok.style.minHeight = "40px"; ok.disabled = true;
+      ta.addEventListener("input", () => { ok.disabled = !ta.value.trim(); });
+      const done = (v) => { try { dlg.close(); } catch (e) { /* already closed */ } dlg.remove(); resolve(v); };
+      cancel.addEventListener("click", () => done(""));
+      ok.addEventListener("click", () => done(ta.value.trim()));
+      dlg.addEventListener("cancel", (ev) => { ev.preventDefault(); done(""); });
+      row.appendChild(cancel); row.appendChild(ok);
+      dlg.appendChild(h); dlg.appendChild(p); dlg.appendChild(lab); dlg.appendChild(row);
+      document.body.appendChild(dlg);
+      if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+      ta.focus();
+    });
   }
   function removeJob(id) {
     const j = R.jobs.find((x) => x.id === id);

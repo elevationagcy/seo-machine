@@ -165,7 +165,15 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
       const exists = (await req.db.query("SELECT 1 FROM clients WHERE id = $1", [id])).rowCount;
       if (!exists) return reply.code(403).send({ error: { code: "forbidden", message: "Only the owner can add clients" } });
     }
-    const r = await putDoc(req.db, col, id, req.body);
+    // The review record (history, scores of record, which version was kept) is written by the pipeline and the
+    // inbox. Only the owner may change it through this route: an editor's save keeps what is stored, so findings
+    // such as listed claims or YMYL issues can't be edited away before an approval.
+    let body: any = req.body;
+    if (col === "assets" && req.auth.user!.role !== "owner" && body && typeof body === "object") {
+      const cur = (await req.db.query("SELECT data FROM assets WHERE id = $1", [id])).rows[0]?.data;
+      if (cur) { body = { ...body }; for (const f of ["history", "bestRound", "before", "after", "ymyl"]) { if (f in cur) body[f] = cur[f]; else delete body[f]; } }
+    }
+    const r = await putDoc(req.db, col, id, body);
     const clientId = col === "clients" ? id : col === "settings" ? null : (r.data?.clientId ?? (col === "audits" ? id : null));
     await audit(sys, { ...who(req), action: `doc.save.${col}`, clientId, target: `${col}/${id}`, contentSha256: docSha256(r.data), outputs: { version: r.version } });
     return { id: r.id, version: r.version, updatedAt: r.updatedAt };
@@ -233,14 +241,17 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
       const b: BudgetCheck = await checkBudget(sys, String(spec.clientId ?? ""));
       if (!b.ok) return reply.code(409).send({ error: { code: "budget_reached", message: b.message } });
     }
+    let gate: Awaited<ReturnType<typeof checkJobGate>> | null = null;
     if (!mock) {
       // Intent and cannibalisation gate (8.4): docs/PHASE-3-SPEC.md part B
-      const g = await checkJobGate(req.db, sys, cfg, spec);
-      if (!g.ok) return reply.code(409).send({ error: { code: g.code ?? "overlap", message: g.message ?? "This keyword overlaps an existing page.", evidence: g.evidence ?? null } });
+      const g = gate = await checkJobGate(req.db, sys, cfg, spec);
+      if (!g.ok) return reply.code(409).send({ error: { code: g.code ?? "overlap", message: g.message ?? "This keyword overlaps an existing page.", evidence: g.evidence ?? null, overridable: g.overridable === true } });
     }
+    delete spec.notOnApprovedList; // set from the gate's result only, never from the request
+    if (gate?.notOnApprovedList) spec.notOnApprovedList = true;
     const job = await createJob(req.db, spec, { mock });
     nudge();
-    await audit(sys, { ...who(req), action: "job.create", clientId: job.clientId, target: job.id, inputs: { keyword: job.keyword, assetType: job.assetType, mode: job.mode, mock } });
+    await audit(sys, { ...who(req), action: "job.create", clientId: job.clientId, target: job.id, inputs: { keyword: job.keyword, assetType: job.assetType, mode: job.mode, mock, ...(gate?.notOnApprovedList ? { notOnApprovedList: true } : {}), ...((gate as any)?.overlapOverride ? { overlapOverride: (gate as any).overlapOverride } : {}) } });
     return job;
   });
   app.delete<{ Params: { id: string } }>("/api/jobs/:id", async (req, reply) => {

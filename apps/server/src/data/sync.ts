@@ -16,6 +16,7 @@ import { GoogleClient, ga4Report, gscQuery, inspectUrl, isIndexed, pagespeed } f
 import { DataForSeo, readSerp } from "./dataforseo.js";
 import { SafeFetcher } from "./fetcher.js";
 import { readSitemaps } from "./sitemap.js";
+import { refreshApprovedTracking } from "../strategy/lists.js";
 
 export type ConnectorKind = "gsc" | "inspection" | "ga4" | "pagespeed" | "ranks" | "sitemap";
 export const CONNECTOR_LABELS: Record<ConnectorKind, string> = {
@@ -295,6 +296,9 @@ export async function syncPagespeed(d: DataDeps, clientId: string, opts: { maxUr
 /* ------------------------------------------------------------------ ranks (DataForSEO Standard queue) */
 /** The provisional keyword list: the top 50 Search Console queries (90 days) plus the client's own keywords. */
 export async function refreshRankKeywords(d: DataDeps, clientId: string): Promise<{ added: number; total: number }> {
+  // Phase 3: once the owner has approved a target list, tracking covers that list and nothing is added from Search Console.
+  const approved = await refreshApprovedTracking(d.q, clientId);
+  if (approved) return approved;
   const gsc = await d.q.query(
     `SELECT query FROM gsc_daily WHERE client_id = $1 AND date >= to_char(now() - interval '93 days', 'YYYY-MM-DD')
       GROUP BY query ORDER BY sum(impressions) DESC LIMIT 50`, [clientId]);
@@ -315,7 +319,7 @@ export async function refreshRankKeywords(d: DataDeps, clientId: string): Promis
 /** Configured price estimate per Standard-queue SERP task, used only for the before-posting budget check. */
 export function serpTaskEstimate(cfg: Config): number {
   const v = Number(cfg.owner?.dataforseo?.estimates?.serp_standard_task_usd);
-  return Number.isFinite(v) && v > 0 ? v : 0.006; // Standard queue, depth 100 (10 x $0.0006)
+  return Number.isFinite(v) && v > 0 ? v : 0.0066; // Standard queue, depth 100: $0.0012 + 9 x $0.0006
 }
 /** AI Overview content is loaded on one day a week only (it doubles the SERP price). Monday, LA time. */
 export const aiOverviewDay = (day: string) => new Date(day + "T12:00:00Z").getUTCDay() === 1;

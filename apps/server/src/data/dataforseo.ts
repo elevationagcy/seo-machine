@@ -18,7 +18,7 @@
  * The Backlinks API is not used (build prompt: off until the owner asks).
  *
  * Prices (https://dataforseo.com/pricing/serp/google-organic-serp-api, Dec 2026): Standard queue
- * $0.0006 per 10 results, each further 10 of depth adds the same again (depth 100 = $0.006), and
+ * $0.0012 for the first 10 results and $0.0006 for each further 10 (depth 100 = $0.0066; re-read 29 Dec 2026, was $0.006), and
  * load_async_ai_overview adds one more base price. HTTP is 200 even on errors: status_code decides.
  * Cost: every response carries `cost` in USD, which is what gets recorded. Before posting, the
  * budget check uses the configured estimate per call (owner.yaml dataforseo.estimates).
@@ -93,12 +93,14 @@ export class DataForSeo {
 
   async searchVolume(keywords: string[], location_code: number, language_code: string): Promise<{ rows: Array<{ keyword: string; volume: number | null; competition: string | null; cpc: number | null }>; cost: number }> {
     const j = await this.call("POST", "/v3/keywords_data/google_ads/search_volume/live", [{ keywords: keywords.slice(0, 1000), location_code, language_code }]);
+    taskOk(j, "search volume");
     const rows = (j.tasks?.[0]?.result ?? []).map((r: any) => ({ keyword: String(r.keyword), volume: r.search_volume ?? null, competition: r.competition ?? null, cpc: r.cpc ?? null }));
     return { rows, cost: Number(j.cost ?? 0) };
   }
 
   async keywordDifficulty(keywords: string[], location_code: number, language_code: string): Promise<{ rows: Array<{ keyword: string; difficulty: number | null }>; cost: number }> {
     const j = await this.call("POST", "/v3/dataforseo_labs/google/bulk_keyword_difficulty/live", [{ keywords: keywords.slice(0, 1000), location_code, language_code }]);
+    taskOk(j, "keyword difficulty");
     const items = j.tasks?.[0]?.result?.[0]?.items ?? [];
     return { rows: items.map((r: any) => ({ keyword: String(r.keyword), difficulty: r.keyword_difficulty ?? null })), cost: Number(j.cost ?? 0) };
   }
@@ -113,6 +115,12 @@ export class DataForSeo {
 }
 
 /** Reads one SERP for the client's domain: best organic rank, local pack, AI Overview. */
+/** A request can succeed while its task is refused (HTTP 200, top-level 20000, task-level error): surface the task's reason. */
+function taskOk(j: any, what: string): void {
+  const t = j?.tasks?.[0]; const code = Number(t?.status_code);
+  if (t && code && code !== 20000) throw new DfsError(`DataForSEO ${what}: ${t.status_message ?? code}`, code, false);
+}
+
 export function readSerp(items: SerpItem[], domain: string, itemTypes: string[] = []): { rankGroup: number | null; rankAbsolute: number | null; url: string | null; localPack: boolean; inLocalPack: boolean; aiOverview: boolean; top: Array<{ rank: number; domain: string; url: string }> } {
   const d = domain.toLowerCase().replace(/^www\./, "");
   const mine = (host?: string) => { const h = (host ?? "").toLowerCase().replace(/^www\./, ""); return h === d || h.endsWith("." + d); };

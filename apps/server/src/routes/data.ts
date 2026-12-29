@@ -294,7 +294,7 @@ async function keywordsHtml(q: pg.Pool, clientId: string, base: string, isOwner:
     `SELECT k.keyword, k.source, k.active,
             (SELECT r.rank_group FROM rank_checks r WHERE r.client_id = k.client_id AND r.keyword = k.keyword ORDER BY r.checked_at DESC LIMIT 1) AS rank
        FROM rank_keywords k WHERE k.client_id = $1 ORDER BY k.active DESC, k.source, k.keyword LIMIT 500`, [clientId])).rows;
-  const SRC: Record<string, string> = { gsc: "Search Console", profile: "Your keywords", target: "Added here" };
+  const SRC: Record<string, string> = { gsc: "Search Console", profile: "Your keywords", target: "Target list or added here" };
   const active = rows.filter((r) => r.active), stopped = rows.filter((r) => !r.active);
   const table = (list: any[], action: "stop" | "resume", button: string) => !list.length ? "" : `<form method="post" action="${base}/keywords"><input type="hidden" name="action" value="${action}">
     <table><tr><th></th><th>Keyword</th><th>From</th><th>Last rank</th></tr>${list.map((r) => `<tr><td>${isOwner ? `<input type="checkbox" name="kw" value="${esc(r.keyword)}">` : ""}</td><td>${esc(r.keyword)}</td><td class="small">${esc(SRC[r.source] ?? r.source)}</td><td>${r.rank ?? "—"}</td></tr>`).join("")}</table>
