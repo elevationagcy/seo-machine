@@ -379,3 +379,20 @@ The provisional rank list comes from the top 50 Search Console queries, which in
 **Rollout.** v2 stays the machine's scoring. The next measurement is a cheap trial on the same three pages (`--scoring v3 --repeat 2 --limit 3`, about $0.45) before any full run. `--limit` is new.
 
 **Open question.** Whether v3 is worth adopting at all is decided by that trial. If two reviews of the same page still disagree widely or most checks still come back partial, the fallback is to keep v2 and take only its two cheap fixes (the narrower claim definition and no cap without a fabricated fact).
+
+### D-051 Scoring v3 is not adopted
+**Trial.** The owner ran `--scoring v3 --repeat 2 --limit 3` with v3.2 (29 Dec 2026 UTC, $0.42): 6 reviews of 3 pages.
+
+**Result against the tests set in D-050.**
+- **Agreement between two reviews of the same page:** failed. They differed by 1.07 on average (one page scored 5 and 3). Within-page standard deviation was 0.75, against 0.59 for v2's stored rounds, which is itself an upper bound.
+- **Most checks pass:** failed. Ten checks were failed or partial on all six reviews.
+- **Fewer claims:** partly. Unsupported claims fell from about 7 to about 2 per review, but the reviewers listed 37 stretches and 4 fabricated claims, and accuracy averaged 3.17.
+- Mean overall was 4.83 against 6.58 for all v2 rounds.
+
+**Decision.** v3 stays in the code as an option but is not switched on and is not developed further for now. The machine keeps v2 scoring with the 8.0 target (D-031). The reviewer model finds something on every read whichever way it is asked, so more rubric tuning is not expected to produce a stable number.
+
+**What is kept from this work.**
+- The diagnosis (`docs/SCORING-V3.md` section 1) and the free `--explain` command.
+- The "Facts to add" report (D-044). The checks that failed on every review (results without a period, placeholders, name and contact details, attributable proof) are mostly profile gaps, which that report lists.
+
+**Consequence to design around in Phase 3.** Under v2 no page has reached 8.0 (best kept score 7.6), so "passed" is not a usable gate on its own. The Approval Inbox should sort by the concrete findings (fabricated or unsupported claims listed, placeholders left, automatic-check failures) with the score shown as a rough guide.
