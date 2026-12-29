@@ -58,3 +58,18 @@ See RUNBOOK.md, "Phase 3: strategy and inbox". In short: install the new zip, op
 ## 7. Next: Phase 4 (publishing)
 
 Netlify first, then WordPress, as agreed (D-053). For monetizebrands.com: the machine commits a new page to a branch of `elevationagcy/monetizebrands-site`, the Inbox shows Netlify's preview link, and only your approval with 2FA merges it to `main`. Nothing is ever pushed to `main` directly. The publish gate will check, in one transaction: the signed approval for the exact text, a fact-check record, zero placeholders, no open YMYL finding, the keyword on the approved list, and not a test job. Rollback, live verification, a canary page, velocity caps and the final baseline come with it.
+
+## 8. After the first real run (29 December 2026, later the same day)
+
+The owner installed the build, built and approved target list version 1 (61 keywords, 12 money keywords), wrote one page ("dentist marketing agency", AI cost $0.57) and edited it. I read the Inbox and Strategy pages on the server. Four things were wrong or unclear, and are fixed in this build:
+
+| Found on the server | Cause | Fix |
+|---|---|---|
+| The brief listed all ten competitors as "google.com, not fetched" | Since late August 2026 Google's result links are `google.com/goto` redirects. DataForSEO's Live mode leaves them unresolved unless asked. The stand-in used in tests returned plain addresses, so the tests could not catch it. | The Live call now sends `resolve_goto_urls: true` (free). A link that is still a redirect is shown as "site not known" with its title, is never fetched, and never counts as google.com. Saved results with no real address are not reused. The wait for results rises from 22 seconds to up to 3 minutes, only for keywords with no rank check in the last 7 days (D-060). |
+| The page was not approved, though the owner believed it was | The old Library screen still has "fact-checked" and "Approved" ticks, which are notes only. The signed approval is given in the Inbox, and there it was blocked by one `[ADD: ...]` placeholder and a missing fact check. | The Library now says the ticks are notes and links to the Inbox (D-061). |
+| The Inbox showed 24 findings quoting text the owner had already rewritten | Findings come from the last AI review, which read the older text. | After an owner edit, findings whose quoted words are no longer in the page are folded under "No longer in the text", and the panel says the review predates the edit (D-062). |
+| "This keyword isn't on the approved list", with no cheap way to add it | Changing an approved list needed a full new build (about $0.31). | Strategy page: "Change the approved list" copies the approved version into a draft for free, optionally with one keyword added (D-063). |
+
+What worked on the real server: the list build, approval with 2FA, rank tracking following the list, the job, the owner's edit, the placeholder and fact-check gates, and the off-list warning.
+
+Suites at this commit: kernel 220, server 510, browser 9, legacy parity 897 checks with 0 unexplained (one browser step timed out on the first parity run and passed on the second).

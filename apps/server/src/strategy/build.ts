@@ -276,6 +276,34 @@ export async function buildList(d: BuildDeps, clientId: string, who: { actorType
   return list;
 }
 
+/**
+ * A new draft that starts as a copy of the approved list, for changing it without paying for a new
+ * build: nothing is fetched and no AI runs. The approved list stays in force until the copy is approved.
+ */
+export async function reviseApproved(q: pg.Pool, sys: pg.Pool, clientId: string, who: { actorType: "user"; actorId: string | null; ip?: string }): Promise<TargetList> {
+  const list = await withTx(q, async (tx) => {
+    await tx.query("SELECT 1 FROM clients WHERE id = $1 FOR UPDATE", [clientId]); // one version number at a time
+    const from = (await tx.query("SELECT id, version, summary FROM target_lists WHERE client_id = $1 AND status = 'approved' ORDER BY version DESC LIMIT 1", [clientId])).rows[0];
+    if (!from) throw new ReviseRefused("There is no approved list to change yet. Build a draft first.");
+    const open = (await tx.query("SELECT version FROM target_lists WHERE client_id = $1 AND status = 'draft' AND version > $2 ORDER BY version DESC LIMIT 1", [clientId, from.version])).rows[0];
+    if (open) throw new ReviseRefused(`Draft version ${open.version} is already open. Change that one, or delete it first.`);
+    const n = Number((await tx.query("SELECT count(*)::int AS n FROM target_keywords WHERE list_id = $1", [from.id])).rows[0].n);
+    const summary = { copiedFrom: { version: from.version }, counts: { total: n }, cost: { dataUsd: 0, aiUsd: 0, totalUsd: 0 }, unavailable: [], ai: { classified: true } };
+    const r = (await tx.query(
+      `INSERT INTO target_lists (client_id, version, created_by, summary)
+       SELECT $1, coalesce(max(version), 0) + 1, $2, $3 FROM target_lists WHERE client_id = $1 RETURNING *`, [clientId, who.actorId, summary])).rows[0];
+    await tx.query(
+      `INSERT INTO target_keywords (list_id, client_id, keyword, source, intent, volume, difficulty, position, mapped_url, action, asset_type, money, keep, reason, data)
+       SELECT $1, client_id, keyword, source, intent, volume, difficulty, position, mapped_url, action, asset_type, money, keep, reason, data FROM target_keywords WHERE list_id = $2 ORDER BY id`, [r.id, from.id]);
+    const l: TargetList = { id: Number(r.id), clientId, version: r.version, status: "draft", createdAt: r.created_at, createdBy: r.created_by, approvedAt: null, approvedBy: null, summary };
+    await putInboxItem(tx, l, await listKeywords(tx, clientId, l.id), true);
+    return { l, from: Number(from.version) };
+  });
+  await audit(sys, { ...who, action: "strategy.list.revised", clientId, target: String(list.l.id), inputs: { fromVersion: list.from }, outputs: { version: list.l.version } });
+  return list.l;
+}
+export class ReviseRefused extends Error {}
+
 /** One keyword typed by the owner. Returns "added", or "kept" when it was already in the list (then it is ticked). */
 export async function addManual(tx: pg.PoolClient, clientId: string, listId: number, keyword: string): Promise<"added" | "kept"> {
   const was = await tx.query("UPDATE target_keywords SET keep = true WHERE list_id = $1 AND keyword = $2", [listId, keyword]);

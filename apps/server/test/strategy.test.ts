@@ -16,11 +16,12 @@ import { postRankChecks, refreshRankKeywords } from "../src/data/sync.js";
 import { createDb, scoped } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { verifyApproval } from "../src/inbox/approvals.js";
+import { approveTargetList } from "../src/strategy/approve.js";
 import { liveSample } from "../src/llm/factory.js";
 import { classifyPrompt, readClassification, suggestPrompt } from "../src/strategy/ai.js";
 import { buildList, difficultyCost, estimateBuild, gatherCandidates, labsLocation, volumeCost } from "../src/strategy/build.js";
 import { adsForm, containsName, nameKey, namesInProofPoints, normKeyword } from "../src/strategy/keywords.js";
-import { approvedList, isApprovedKeyword, keywordRunway, listContentSha, listKeywords, newestDraft } from "../src/strategy/lists.js";
+import { approvedList, currentApproved, isApprovedKeyword, keywordRunway, listContentSha, listKeywords, newestDraft } from "../src/strategy/lists.js";
 import { as, makeUser, TEST_MASTER_KEY, testMk, type TestUser } from "./helpers/auth.js";
 import { fakeFetch, json, startServer } from "./helpers/data-fakes.js";
 import { startServices, TEST_APP_PASSWORD, type Services } from "./helpers/services.js";
@@ -373,6 +374,37 @@ describe("approval, versions, tracking and runway", () => {
       expect((await admin.query("SELECT version, status FROM target_lists ORDER BY version")).rows).toEqual([{ version: 1, status: "superseded" }, { version: 2, status: "approved" }]);
       expect((await approvedList(q, "alpha"))!.version).toBe(2);
       const t2 = await tracked(); expect(t2).not.toContain(drop); expect(t2).toContain("added by hand"); expect(t2).toContain("brand new search");
+    } finally { await s.app.close(); }
+  });
+
+  it("changes an approved list for free: a copy becomes the next draft, and the approved version stays in force until it is approved", async () => {
+    const l = await buildList(deps(), "alpha", WHO);
+    const s = await site(); const o = s.http(s.owner);
+    try {
+      expect(said(await o.post("/strategy/alpha/revise", {}))).toContain("no approved list to change yet");
+      const ks = [...(await rowsOf(l.id)).values()];
+      await admin.query("UPDATE target_keywords SET money = (id = ANY($2)), keep = true, action = 'new', mapped_url = NULL WHERE list_id = $1", [l.id, ks.slice(0, 6).map((k: any) => k.id)]);
+      await approveTargetList(sys, testMk(), { clientId: "alpha", listId: l.id, userId: s.owner.id, twofaAt: new Date().toISOString() });
+      const spendBefore = (await admin.query("SELECT count(*)::int AS n FROM data_costs")).rows[0].n; const callsBefore = (await admin.query("SELECT count(*)::int AS n FROM llm_calls")).rows[0].n;
+      expect((await o.get("/strategy?client=alpha")).body).toContain("Change the approved list");
+      expect(said(await s.http(s.editor).post("/strategy/alpha/revise", {}))).not.toMatch(/^ok/);
+      expect(said(await o.post("/strategy/alpha/revise", { keyword: "🚀" }))).toMatch(/^err/);
+      expect(said(await o.post("/strategy/alpha/revise", { keyword: " Dentist Marketing  Agency " }))).toBe('ok: Draft version 2 is a copy of the approved list. "dentist marketing agency" was added. Check it, then approve it.');
+      const d2 = (await newestDraft(sys, "alpha"))!; expect(d2.version).toBe(2); expect(d2.summary.copiedFrom).toEqual({ version: 1 });
+      const copy = await rowsOf(d2.id); const orig = await rowsOf(l.id);
+      expect(copy.size).toBe(orig.size + 1);
+      for (const [k, v] of orig) expect(copy.get(k)).toMatchObject({ action: v.action, assetType: v.assetType, money: v.money, keep: v.keep, source: v.source });
+      expect(copy.get("dentist marketing agency")).toMatchObject({ source: "manual", keep: true, money: false });
+      // nothing was spent, the approved list is untouched and still the one in force
+      expect((await admin.query("SELECT count(*)::int AS n FROM data_costs")).rows[0].n).toBe(spendBefore); expect((await admin.query("SELECT count(*)::int AS n FROM llm_calls")).rows[0].n).toBe(callsBefore);
+      expect((await currentApproved(sys, "alpha"))!.id).toBe(l.id); expect(await isApprovedKeyword(sys, "alpha", "dentist marketing agency")).toBe(false);
+      expect((await admin.query("SELECT status, content_sha256 FROM inbox_items WHERE ref_id = $1", [String(d2.id)])).rows[0]).toEqual({ status: "open", content_sha256: listContentSha([...copy.values()]) });
+      expect(said(await o.post("/strategy/alpha/revise", {}))).toContain("Draft version 2 is already open");
+      const page = (await o.get("/strategy?client=alpha")).body; expect(page).toContain("A copy of approved version 1"); expect(page).not.toContain("Change the approved list");
+      // approving the copy puts the new keyword on the list
+      await approveTargetList(sys, testMk(), { clientId: "alpha", listId: d2.id, userId: s.owner.id, twofaAt: new Date().toISOString() });
+      expect(await isApprovedKeyword(sys, "alpha", "dentist marketing agency")).toBe(true);
+      expect((await admin.query("SELECT action FROM audit_log WHERE action IN ('strategy.list.revised') ")).rowCount).toBe(1);
     } finally { await s.app.close(); }
   });
 

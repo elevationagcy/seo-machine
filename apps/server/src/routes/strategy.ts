@@ -19,7 +19,7 @@ import { ApprovalError } from "../inbox/approvals.js";
 import { liveSample } from "../llm/factory.js";
 import { audit } from "../repo/audit.js";
 import { approvalProblems, approveTargetList, ApproveRefused } from "../strategy/approve.js";
-import { addManual, assetTypes, buildList, BuildRefused, estimateBuild } from "../strategy/build.js";
+import { reviseApproved, ReviseRefused, addManual, assetTypes, buildList, BuildRefused, estimateBuild } from "../strategy/build.js";
 import { adsForm, normKeyword } from "../strategy/keywords.js";
 import {
   ACTIONS, counts, currentApproved, decideInboxItem, keywordRunway, listContentSha, listKeywords, lockList, MONEY_MAX, MONEY_MIN, newestDraft, putInboxItem, RUNWAY_WARN,
@@ -129,6 +129,9 @@ export function registerStrategyRoutes(app: FastifyInstance, d: PageRouteDeps) {
     } else {
       if (build?.error) out.push(msg(`The last build failed: ${build.error}`));
       if (owner && !dormant) out.push(`<a class="btn" href="/strategy/${encodeURIComponent(c.id)}/build">${draft || approved ? "Build a new draft" : "Build a draft list"}</a> <span class="small muted">You see the cost first.</span>`);
+      if (owner && approved && !draft) out.push(`<form method="post" action="/strategy/${encodeURIComponent(c.id)}/revise" style="margin-top:14px"><h2>Change the approved list</h2>
+        <p class="small muted">Free. This copies version ${approved.version} into a draft you can add to, edit and approve. Version ${approved.version} stays in use until you approve the new one.</p>
+        <label for="revkw">Keyword to add (optional)</label><input type="text" id="revkw" name="keyword" maxlength="80"><button class="secondary">Start a new version from this list</button></form>`);
     }
     out.push("</div>");
     if (draft) out.push(await draftPanel(req, c.id, draft, sort, types.map((t) => t.id), owner));
@@ -168,6 +171,7 @@ export function registerStrategyRoutes(app: FastifyInstance, d: PageRouteDeps) {
     const left = [["stopped", "stopped on the Data page"], ["brand", "with the brand name"], ["clientNames", "with a client's name"]].filter(([k]) => x[k]?.count)
       .map(([k, t]) => `<li>${Number(x[k].count)} ${t}: ${esc((x[k].examples ?? []).join(", "))}</li>`).join("");
     const ai = s.ai ?? {};
+    if (s.copiedFrom) return `<p class="small">A copy of approved version ${Number(s.copiedFrom.version)}, made to change it. No cost: nothing was fetched and no AI ran, so volumes and positions are the ones from that version.</p>`;
     return `<p class="small">${Number(n.total ?? 0)} keywords: ${Number(n.profile ?? 0)} yours, ${Number(n.gsc ?? 0)} from Search Console, ${Number(n.ai ?? 0)} AI suggestions. Cost ${usd(s.cost?.totalUsd ?? 0)} (AI ${usd(s.cost?.aiUsd ?? 0)}, data ${usd(s.cost?.dataUsd ?? 0)}).${ai.invented ? ` The AI named ${plural(Number(ai.invented), "keyword")} that ${ai.invented === 1 ? "wasn't" : "weren't"} in the table; dropped.` : ""}</p>
       ${ai.classified ? "" : msg("Built without AI intents: actions and asset types are defaults, and no money keywords are proposed. Go through every row.")}
       ${(s.unavailable ?? []).length ? `<div class="small"><strong>Not available when this was built:</strong><ul>${s.unavailable.map((u: string) => `<li>${esc(u)}</li>`).join("")}</ul></div>` : ""}
@@ -177,7 +181,7 @@ export function registerStrategyRoutes(app: FastifyInstance, d: PageRouteDeps) {
   async function draftPanel(req: FastifyRequest, clientId: string, l: TargetList, s: Sort, types: string[], owner: boolean): Promise<string> {
     const rows = await listKeywords(req.db, clientId, l.id); const c = counts(rows); const problems = approvalProblems(rows);
     const base = `/strategy/${encodeURIComponent(clientId)}/lists/${l.id}`; const month = c.kept * serpTaskEstimate(d.cfg) * 30.4;
-    const head = `<div class="panel"><h2>Draft list, version ${l.version}</h2><p class="small muted">Built ${esc(when(l.createdAt))}. Not in use until the owner approves it.</p>${summaryHtml(l)}
+    const head = `<div class="panel"><h2>Draft list, version ${l.version}</h2><p class="small muted">${l.summary?.copiedFrom ? "Started" : "Built"} ${esc(when(l.createdAt))}. Not in use until the owner approves it.</p>${summaryHtml(l)}
       <p><strong>${plural(c.kept, "keyword")} kept</strong> (${c.new} new, ${c.improve} to improve), <strong>${plural(c.money, "money keyword")}</strong> of the ${MONEY_MIN} to ${MONEY_MAX} needed. Tracking the kept keywords daily costs about ${usd(month)} a month.</p>`;
     if (!owner) return `${head}${sortForm(clientId, s)}${table(clientId, rows, s, types, false)}</div>`;
     const buttons = `<div class="acts"><button class="secondary">Save changes</button><button formaction="${base}/approve">Save and approve version ${l.version}</button></div>`;
@@ -302,6 +306,24 @@ export function registerStrategyRoutes(app: FastifyInstance, d: PageRouteDeps) {
       return r === "added" ? `Added "${k}".` : `"${k}" was already in the draft; it is kept.`;
     });
     return text === null ? reply : back(reply, c.id, "ok", text);
+  });
+
+  app.post<{ Params: { client: string }; Body: Record<string, string> }>("/strategy/:client/revise", async (req, reply) => {
+    const c = await ownerClient(req, reply); if (!c) return reply;
+    const raw = String(req.body?.keyword ?? "").trim(); const k = raw ? normKeyword(raw) : "";
+    if (raw && (!k || !adsForm(k))) return back(reply, c.id, "err", "Type a keyword of at most 80 characters and 10 words, or leave the box empty.");
+    try {
+      const l = await reviseApproved(req.db, d.sys, c.id, d.who(req));
+      let added = "";
+      if (k) {
+        const r = await withTx(req.db, (tx) => addManual(tx, c.id, l.id, k));
+        const rows = await listKeywords(req.db, c.id, l.id);
+        await putInboxItem(req.db, l, rows, true);
+        await audit(d.sys, { ...d.who(req), action: "strategy.list.keyword_added", clientId: c.id, target: String(l.id), inputs: { version: l.version, keyword: k, result: r } });
+        added = r === "added" ? ` "${k}" was added.` : ` "${k}" was already on the list.`;
+      }
+      return back(reply, c.id, "ok", `Draft version ${l.version} is a copy of the approved list.${added} Check it, then approve it.`);
+    } catch (e) { if (e instanceof ReviseRefused) return back(reply, c.id, "err", e.message); throw e; }
   });
 
   app.post<{ Params: { client: string; id: string } }>("/strategy/:client/lists/:id/delete", async (req, reply) => {

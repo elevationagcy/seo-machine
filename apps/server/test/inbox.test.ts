@@ -443,6 +443,25 @@ describe("approve with edits", () => {
     return Object.fromEntries([...main.matchAll(/<input type="(?:text|hidden)"[^>]*?name="([^"]+)" value="([^"]*)"/g)].map((m) => [m[1], un(m[2])]).concat([...main.matchAll(/<textarea[^>]*name="([^"]+)"[^>]*>\n([\s\S]*?)<\/textarea>/g)].map((m) => [m[1], un(m[2]).replace(/\n/g, "\r\n")])));
   };
 
+  it("after an owner edit, findings that quote words no longer in the page are folded away, and the rest stay", async () => {
+    const iss = (quote: string, fix: string, severity = "medium") => ({ criterion: "accuracy", severity, quote, fix });
+    const start = mkAsset({ history: [review({ inventedClaims: ["120 kitchens since 2019"], issues: [
+      iss("We finished 120 kitchens since 2019.", "FIX-GONE no source for the count", "high"), iss("A kitchen takes about 6 weeks.", "FIX-STAYS give a range"),
+      iss("Alpha Remodeling remodels **kitchens**\nin Glendale", "FIX-FORMATTING quoted with other spacing and Markdown"), iss("remodels kitchens ... about 6 weeks", "FIX-ELLIPSIS-STAYS"), iss("remodels kitchens ... nine bathrooms a month", "FIX-ELLIPSIS-GONE"), iss("", "FIX-NOQUOTE general note")] })] });
+    const id = await seed("a1", start);
+    const fresh = (await get(owner, `/inbox/${id}`)).body;
+    expect(fresh).toContain("Other findings (6)"); expect(fresh).not.toContain("No longer in the text"); expect(fresh).not.toContain("before your edit");
+    const f = formOf((await get(owner, `/inbox/${id}/edit`)).body);
+    f.markdown = MD_OK.replace(" We finished 120 kitchens since 2019.", "").replace(/\n/g, "\r\n");
+    expect(loc(await post(owner, `/inbox/${id}/edit`, f))).toBe(`/inbox/${id}?done=edited`);
+    const b = (await get(owner, `/inbox/${id}`)).body;
+    expect(b).toContain("What the reviewer found (before your edit)"); expect(b).toContain("Other findings (4)"); expect(b).toContain("No longer in the text (2)");
+    const [now, folded] = [b.slice(b.indexOf("Other findings (4)"), b.indexOf('<details id="gone">')), b.slice(b.indexOf('<details id="gone">'))];
+    for (const t of ["FIX-STAYS", "FIX-FORMATTING", "FIX-ELLIPSIS-STAYS", "FIX-NOQUOTE"]) { expect(now).toContain(t); }
+    for (const t of ["FIX-GONE", "FIX-ELLIPSIS-GONE"]) { expect(now).not.toContain(t); expect(folded.slice(0, folded.indexOf("</details>"))).toContain(t); }
+    expect(b).toContain("your edit may have removed it");
+  });
+
   it("saving without a change keeps the hash, the fact check and the approval", async () => {
     const tricky = { markdown: "\n\n# T\n\n  indented \n\ttab & <b> \"q\" 'a'\n", titleTag: " spaced  title ", schema: ['{"b":1,\n "a":2}', { "@type": "Thing", n: 1 }], images: [{ altText: "a|b", odd: 1 }, "not an object"] };
     const id = await seed("a1", mkAsset({}, tricky)); const sha = await approveFully(id); const before = await asset("a1");

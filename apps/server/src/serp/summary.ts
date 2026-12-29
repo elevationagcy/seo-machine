@@ -61,7 +61,7 @@ export function buildSummary(keyword: string, features: SerpFeatures, rows: Serp
   const render = (maxH2: number) => [
     ...top,
     ...rows.map((r) => {
-      const at = `${r.rank}. ${inert(r.domain, 80)}`;
+      const at = `${r.rank}. ${r.domain ? inert(r.domain, 80) : "(site not known)"}`;
       if (!r.fetched) return `${at} | not fetched (${r.note ?? "unknown reason"})${r.title ? ` | title: "${inert(r.title)}"` : ""}`;
       const shown = r.h2.slice(0, maxH2); const more = r.h2.length - shown.length;
       return `${at} | ${r.pageType ?? "other"} | ${r.words ?? 0} words | ${r.h1 ? `H1: "${inert(r.h1)}"` : `no H1${r.title ? `, title: "${inert(r.title)}"` : ""}`} | H2: ${r.h2.length ? shown.map((h) => `"${inert(h)}"`).join("; ") + (more ? `${shown.length ? "; " : ""}${more} more` : "") : "none"}`;

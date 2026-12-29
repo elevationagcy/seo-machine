@@ -38,6 +38,14 @@ export const PATCHES = [
     find: `const deadline = Date.now() + 10000;`,
     replace: `const deadline = Date.now() + (window.__seoServer ? 600000 : 10000);`,
   },
+
+  {
+    file: "80-app.js",
+    why: "The Library's ticks are notes from the old tool. On the server the approval that counts is signed in the Approval Inbox (D-054), so the Library says so and links there. Added after the existing line; nothing is removed.",
+    find: `"Flow: draft, then reviewed (fact-check ticked), approved, published. The fact-check and placeholder gate is fixed and cannot be switched off."));`,
+    replace: `"Flow: draft, then reviewed (fact-check ticked), approved, published. The fact-check and placeholder gate is fixed and cannot be switched off."),
+      window.__seoServer ? h("p", { class: "small", id: "inboxNote", style: "margin:6px 0 0" }, "These ticks are notes only. The approval that allows publishing is given in the ", h("a", { href: "/inbox" }, "Approval Inbox"), ", where the text is checked and signed.") : null);`,
+  },
 ];
 
 const sha = (s) => createHash("sha256").update(s).digest("hex");

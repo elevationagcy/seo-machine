@@ -21,7 +21,7 @@ import type { Config } from "../config.js";
 import { readSerp } from "../data/dataforseo.js";
 import { getDomain, type DomainConfig } from "../data/domains.js";
 import { FetchBlocked, robotsAllows, SafeFetcher } from "../data/fetcher.js";
-import { LIVE_ENDPOINT, LiveSerpError, hasSearchOperator, liveEstimate, liveSerp } from "./dfs-live.js";
+import { LIVE_ENDPOINT, LiveSerpError, hasSearchOperator, isGoogleRedirect, liveEstimate, liveSerp } from "./dfs-live.js";
 import { decodeHtml, extractPage, guessPageType } from "./extract.js";
 import { buildSummary, type SerpFeatures, type SerpResultRow } from "./summary.js";
 import { inert, normKeyword } from "./text.js";
@@ -46,7 +46,7 @@ export interface BriefDeps {
   fetcher?: SafeFetcher; limits?: Partial<BriefLimits>;
 }
 export interface BriefLimits { totalMs: number; pagesMs: number; pageTimeoutMs: number; liveTimeoutMs: number; maxPageBytes: number }
-export const LIMITS: BriefLimits = { totalMs: 90_000, pagesMs: 60_000, pageTimeoutMs: 15_000, liveTimeoutMs: 22_000, maxPageBytes: 2 * 1024 * 1024 };
+export const LIMITS: BriefLimits = { totalMs: 235_000, pagesMs: 45_000, pageTimeoutMs: 15_000, liveTimeoutMs: 180_000, maxPageBytes: 2 * 1024 * 1024 };
 export const FRESH_DAYS = 7;
 const MAX_RESULTS = 10;
 const MAX_COMPETITORS = 3;
@@ -121,8 +121,10 @@ async function fill(d: BriefDeps, job: Job, ctx: JobContext, lim: BriefLimits, l
       setCompetitors(ctx, texts);
       return;
     }
-    // A snapshot whose pages all failed still has the results: only the pages are tried again.
-    serp = snap ? { features: { ...snap.features, source: "snapshot" }, results: snap.rows, costUsd: 0 }
+    // A snapshot whose pages all failed still has the results: only the pages are tried again. One with no
+    // real address at all (Google hid every link) has nothing to try again, so the results are asked for anew.
+    const hasAddress = !!snap && snap.rows.some((r) => r.url && !isGoogleRedirect(r.url));
+    serp = snap && hasAddress ? { features: { ...snap.features, source: "snapshot" }, results: snap.rows, costUsd: 0 }
       : await fromRankCheck(d.q, dom, keyword) ?? await fromLive(d, dom, keyword, lim, log);
   } catch (e: any) {
     const why = e instanceof NoSerp ? e.message : "the search results could not be read";
@@ -176,6 +178,9 @@ const isOwn = (host: string, domain: string) => { const h = host.toLowerCase().r
 function competing(list: Array<{ rank: number; url: string; title?: string }>, domain: string): FoundResult[] {
   const out: FoundResult[] = []; const seen = new Set<string>();
   for (const x of list.slice(0, MAX_RESULTS)) {
+    // Google hid this result's address behind a redirect and it was not resolved: keep the position and the
+    // title, but never read the redirect or show google.com as the site that ranks.
+    if (isGoogleRedirect(String(x.url))) { out.push({ rank: Number(x.rank) || out.length + 1, url: "", domain: "", title: inert(x.title) }); continue; }
     let u: URL; try { u = new URL(String(x.url)); } catch { continue; }
     if ((u.protocol !== "https:" && u.protocol !== "http:") || u.href.length > 2000 || isOwn(u.hostname, domain)) continue;
     u.hash = "";
@@ -247,6 +252,7 @@ async function readPages(fetcher: SafeFetcher, results: FoundResult[], ownDomain
   return Promise.all(results.slice(0, MAX_RESULTS).map(async (r): Promise<ReadPage> => {
     const base = { rank: r.rank, domain: r.domain, url: r.url, title: r.title };
     const no = (note: string): ReadPage => ({ row: { ...base, pageType: null, h1: "", h2: [], words: null, fetched: false, note }, text: "" });
+    if (!r.url) return no("Google did not give this result's address");
     try {
       const got = await within(readPage(fetcher, r.url, ownDomain, until, lim), until - Date.now());
       if (!got) return no("ran out of time");

@@ -420,3 +420,15 @@ The provisional rank list comes from the top 50 Search Console queries, which in
 
 ### D-059 DataForSEO Standard-queue price estimate corrected to $0.0066
 **Date:** 29 December 2026. dataforseo.com/pricing/serp/google-organic-serp-api now lists $0.0012 for the first 10 results and $0.0006 per further 10, so depth 100 is $0.0066 (was estimated at $0.006). Only the pre-check estimate changes; recorded costs are the API's own figures.
+
+### D-060 Live SERP calls ask DataForSEO to resolve Google's goto links
+**Date:** 29 December 2026. Found on the first real brief: every competitor came back as google.com. Google's result links have been `google.com/goto` redirects since late August 2026; in Live mode DataForSEO returns them as they are unless the task sends `resolve_goto_urls: true`, which is free, can add well over a minute, and resolves about half of the links (the Standard queue used for rank tracking resolves all by default). Sources, read 29 December 2026: dataforseo.com/help-center/how-to-resolve-google-goto-urls-with-dataforseo and dataforseo.com/update/new-goto-url-limits-and-how-this-affects-your-results. The call now sends the flag and waits up to 180 seconds (brief total 235 seconds). An unresolved link keeps its position and title, shows "site not known", and is never fetched. A saved snapshot with no real address is not reused. Not used: the separate goto converter endpoint ($0.001 per task), since it faces the same throttling. Lesson recorded: the test stand-in returned what the documentation's older examples showed, so a real call is the only proof for an outside service; the phase report says which parts have not had one.
+
+### D-061 The Library's ticks are labelled as notes
+**Date:** 29 December 2026. The old Library screen's "fact-checked" and "Approved" ticks stay (the legacy suite depends on them) but a line under them now says the approval that allows publishing is given in the Approval Inbox, with a link. The publish gate never reads those ticks (D-054).
+
+### D-062 After an owner edit, findings that no longer match the text are folded away
+**Date:** 29 December 2026. A finding stays when it has no quote or when every part of its quote (split at "...") is still in the page's text, compared without Markdown marks, case or spacing. The others move under "No longer in the text". Nothing is deleted from the review record.
+
+### D-063 An approved list can be changed for free
+**Date:** 29 December 2026. "Change the approved list" on the Strategy page copies the approved version into the next draft (no data or AI cost), optionally adding one keyword. The approved version stays in force until the owner approves the copy with 2FA. Refused while another draft is open.

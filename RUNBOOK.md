@@ -426,8 +426,12 @@ It ends with "Done." If it stops with a red **STOPPED** line, send that screen t
 
 **4. Approve.** Tick 6 to 12 money keywords and press **Approve**. If it asks for your authenticator code, enter it; you come back to the Strategy page, then press Approve again. From then on rank tracking follows this list and the unrelated searches stop.
 
-**5. Write one page.** On the Keywords screen, queue one keyword from the list and press Start on the Run screen. If the site already shows a page for that search, a box explains which page and asks for a reason before it will write a new one.
+**5. Write one page.** On the Keywords screen, queue one keyword from the list and press Start on the Run screen. If the site already shows a page for that search, a box explains which page and asks for a reason before it will write a new one. For a keyword that has not had a rank check in the last 7 days, the job first asks for the live Google results, which can take up to 3 minutes before writing starts.
 
 **6. Review it in the Inbox.** Open https://seo.monetizebrands.com/inbox. Open the item, read it against the highlighted facts and claims, tick the fact check, then approve, approve with edits, reject or snooze. Approving does **not** publish anything yet; publishing is the next phase.
+
+**To add or remove a keyword after the list is approved (free).** On the Strategy page, under "Change the approved list", type the keyword (or leave the box empty) and press **Start a new version from this list**. Edit the copy, then press **Save and approve**. The old version stays in use until you approve the new one.
+
+**Where approval happens.** Only the Inbox approves a page. The "fact-checked" and "Approved" ticks on the old Library screen are notes and do not count. In the Inbox, **Approve** stays unavailable until every `[ADD: ...]` placeholder is filled in (use **Edit the text**) and the **Facts checked** box is ticked for the text as it is now. Any edit after that needs a new tick.
 
 **YMYL clients (Consult Pros).** Before activating one, fill `approved_source_list` for it in `config/owner.yaml` with the official sites its pages may cite (for example `[dhcs.ca.gov, carf.org]`), then run the install command again.

@@ -188,6 +188,15 @@ describe("v2 screens on the server", () => {
     await page.context().close();
   }, 120000);
 
+  it("the Library points to the Approval Inbox for the approval that counts", async () => {
+    const page = await openPage();
+    await nav(page, "library");
+    const html = await page.content();
+    // the note is part of each asset's stage controls; it is in the page once an asset is shown, and always in the script
+    expect(html).toContain("The approval that allows publishing is given in the ");
+    expect(html).toContain('href: "/inbox"');
+  });
+
   it("a refused overlap asks for a reason, and sends it only when one is given", async () => {
     const page = await openPage();
     const sent: any[] = [];

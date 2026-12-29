@@ -202,6 +202,17 @@ export function registerInboxRoutes(app: FastifyInstance, d: PageRouteDeps) {
     const serp = (await serpSummaries(req.db, item.clientId, asset.keyword)).get(normKeyword(asset.keyword));
     const listed = await approvedKeywords(req.db, item.clientId);
     const edits = list(asset.history).filter((h) => h?.kind === OWNER_EDIT);
+    // The owner changed the text after the last review: the reviewer's findings describe the older text. A finding
+    // whose quoted words are no longer anywhere in the page is folded away, so the list shows what still applies.
+    const hist = list(asset.history); const editedSince = facts.edited || (hist.length > 0 && hist[hist.length - 1]?.kind === OWNER_EDIT); // facts.edited also covers an edit made on the Library screen
+    const plain = (t: unknown) => String(t ?? "").normalize("NFKC").toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, "-").replace(/[*_`#>|\\]/g, " ").replace(/\s+/g, " ").trim();
+    const leaves = (v: unknown, out: string[] = []): string[] => { if (typeof v === "string") out.push(v); else if (v && typeof v === "object") for (const x of Object.values(v)) leaves(x, out); return out; };
+    const whole = editedSince ? plain(leaves(f).join("\n")) : "";
+    const stillThere = (quote: unknown): boolean => {
+      if (!editedSince) return true;
+      const parts = plain(quote).split(/\.{3,}|\u2026/).map((x) => x.trim()).filter((x) => x.length >= 8);
+      return parts.length === 0 || parts.every((x) => whole.includes(x)); // no usable quote: can't tell, so it stays
+    };
     const p: string[] = [];
 
     // what this is, and what still blocks it
@@ -212,7 +223,7 @@ export function registerInboxRoutes(app: FastifyInstance, d: PageRouteDeps) {
       ${item.status === "snoozed" ? msg(`Snoozed until ${when(item.snoozeUntil)}.`, "ok") : ""}
       ${item.rejectReason ? msg(`${item.status === "rejected" ? `Rejected by ${await person(req, item.decidedBy)} on ${when(item.decidedAt)}` : "Last time it was rejected"}: ${item.rejectReason}`) : ""}
       ${data.mock ? msg("This is test text from a mock job, not real content.") : ""}
-      ${listed && !listed.has(normKeyword(asset.keyword)) ? msg("This keyword isn't on the approved keyword list. You can approve the text, but it can't be published until the keyword is on the list.") : ""}
+      ${listed && !listed.has(normKeyword(asset.keyword)) ? `<div class="msg err">This keyword isn't on the approved keyword list. You can approve the text, but it can't be published until the keyword is on the list.${isOwner ? ` To add it for free, open <a href="${esc(strategyUrl(item.clientId))}">the Strategy page</a> and use "Change the approved list".` : ""}</div>` : ""}
       <ul class="plain">${ok(!g.placeholders.length, "No missing facts", `<a href="#placeholders">${plural(g.placeholders.length, "missing fact")} to fill in</a>`)}
       ${ok(!!g.factCheck, g.factCheck ? `Facts checked by ${esc(await person(req, g.factCheck.by))}, ${esc(when(g.factCheck.at))}` : "", "Read the text and check its facts")}
       ${g.ymyl.length || g.ymylUnreviewed ? ok(false, "", g.ymyl.length ? `<a href="#ymyl">${plural(g.ymyl.length, "YMYL finding")} open</a>` : "Needs a review with the YMYL rules") : ""}</ul>
@@ -234,9 +245,14 @@ export function registerInboxRoutes(app: FastifyInstance, d: PageRouteDeps) {
       ${typeof f.schemaNotes === "string" && f.schemaNotes.trim() ? `<details><summary>Notes on the schema</summary><p>${hl.text(f.schemaNotes)}</p></details>` : ""}</div>`);
 
     // reviewer
-    p.push(`<div class="panel"><h2>What the reviewer found</h2>${typeof review.verdict === "string" && review.verdict ? `<p>${esc(review.verdict)}</p>` : ""}
-      <h2>Claims to check (${claims.length})</h2>${claims.length ? `<ul class="plain">${claims.map((c, i) => `<li id="claim-${i + 1}"><strong>C${i + 1}</strong> ${esc(c)}${hl.foundClaims.has(i + 1) ? "" : ` <span class="muted small">(not located in the text: look for it yourself)</span>`}</li>`).join("")}</ul>` : `<p class="muted">The reviewer listed none.</p>`}
-      <h2 style="margin-top:16px">Other findings (${list(review.issues).length - g.ymyl.length})</h2>${issues(list(review.issues).filter((i) => !g.ymyl.includes(i)))}
+    const others = list(review.issues).filter((i) => !g.ymyl.includes(i));
+    const current = others.filter((i) => stillThere(i?.quote)); const gone = others.filter((i) => !current.includes(i));
+    p.push(`<div class="panel"><h2>What the reviewer found${editedSince ? " (before your edit)" : ""}</h2>
+      ${editedSince ? msg(`You changed the text after this review, so the reviewer has not read the text as it is now. Findings that quote words no longer in the page are folded away under "No longer in the text". Queue another round on the Run screen if you want a fresh review.`, "ok") : ""}
+      ${typeof review.verdict === "string" && review.verdict ? `<p>${esc(review.verdict)}</p>` : ""}
+      <h2>Claims to check (${claims.length})</h2>${claims.length ? `<ul class="plain">${claims.map((c, i) => `<li id="claim-${i + 1}"><strong>C${i + 1}</strong> ${esc(c)}${hl.foundClaims.has(i + 1) ? "" : ` <span class="muted small">(${editedSince ? "not found in the text as it is now; your edit may have removed it" : "not located in the text: look for it yourself"})</span>`}</li>`).join("")}</ul>` : `<p class="muted">The reviewer listed none.</p>`}
+      <h2 style="margin-top:16px">Other findings (${current.length})</h2>${issues(current)}
+      ${gone.length ? `<details id="gone"><summary>No longer in the text (${gone.length})</summary><p class="small muted">The words these findings quote are not in the page any more.</p>${issues(gone)}</details>` : ""}
       ${texts(review.missingFacts).length ? `<details><summary>Facts the reviewer says are missing (${texts(review.missingFacts).length})</summary><ul>${texts(review.missingFacts).map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details>` : ""}
       <details open><summary>Profile facts the reviewer says are used (${used.length})</summary><ul class="plain">${used.map((t, i) => `<li id="fact-${i + 1}"><strong>F${i + 1}</strong> ${esc(t)}${hl.foundFacts.has(i + 1) ? "" : ` <span class="muted small">(not located in the text)</span>`}</li>`).join("")}</ul></details></div>`);
 

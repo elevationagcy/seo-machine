@@ -19,7 +19,7 @@ import { importLegacy } from "../src/import-legacy.js";
 import { runJob } from "../src/jobs/run-job.js";
 import { setRunnerScoring } from "../src/repo/docs.js";
 import { LIMITS, forceV2ForYmyl, prepareJobContext, ownerApprovedSources, type BriefDeps } from "../src/serp/brief.js";
-import { hasSearchOperator } from "../src/serp/dfs-live.js";
+import { isGoogleRedirect, hasSearchOperator } from "../src/serp/dfs-live.js";
 import { decodeHtml, extractPage, guessPageType } from "../src/serp/extract.js";
 import { checkJobGate, overlapEvidence, samePage } from "../src/serp/gate.js";
 import { MAX_SUMMARY, buildSummary, commonHeadings, median, type SerpResultRow } from "../src/serp/summary.js";
@@ -114,10 +114,10 @@ describe("small rules", () => {
   it("YMYL forces v2; anything else keeps its method", () => {
     expect(forceV2ForYmyl("v3", { ymyl: true })).toBe("v2"); expect(forceV2ForYmyl("v3", {})).toBe("v3"); expect(forceV2ForYmyl("v3", undefined)).toBe("v3"); expect(forceV2ForYmyl("v2", { ymyl: true })).toBe("v2");
   });
-  it("search operators, same page, and the time limits add up to under 90 seconds", () => {
+  it("search operators, same page, and the time limits add up to under four minutes", () => {
     expect(hasSearchOperator("site:x.com roof")).toBe(true); expect(hasSearchOperator("roof repair: cost")).toBe(false);
     expect(samePage("https://www.a.com/x/", "http://a.com/x#top")).toBe(true); expect(samePage("https://a.com/x", "https://a.com/y")).toBe(false); expect(samePage("", "")).toBe(false);
-    expect(LIMITS.liveTimeoutMs + LIMITS.pagesMs).toBeLessThan(LIMITS.totalMs); expect(LIMITS.totalMs).toBeLessThanOrEqual(90000);
+    expect(LIMITS.liveTimeoutMs + LIMITS.pagesMs).toBeLessThan(LIMITS.totalMs); expect(LIMITS.totalMs).toBeLessThanOrEqual(240000);
   });
 });
 
@@ -179,7 +179,7 @@ describe("prepareJobContext", () => {
     expect(dfs.hits).toHaveLength(1);
     expect(dfs.hits[0].path).toBe("/v3/serp/google/organic/live/advanced");
     expect(dfs.hits[0].headers.authorization).toBe("Basic " + Buffer.from("dfs@example.com:dfs-pass").toString("base64"));
-    expect(JSON.parse(dfs.hits[0].body)).toEqual([{ keyword: "seo agency", location_code: 1013962, language_code: "en", device: "mobile", depth: 10, load_async_ai_overview: true }]);
+    expect(JSON.parse(dfs.hits[0].body)).toEqual([{ keyword: "seo agency", location_code: 1013962, language_code: "en", device: "mobile", depth: 10, load_async_ai_overview: true, resolve_goto_urls: true }]);
     expect(Object.keys(c).sort()).toEqual(["competitors", "serp"]);
     expect(c.serp!.summary).toContain("local pack: yes; AI Overview: yes; other features: people also ask");
     expect(c.serp!.summary).toContain("already at position 2");
@@ -195,6 +195,32 @@ describe("prepareJobContext", () => {
     expect(s.results).toHaveLength(4);
     expect(s.results[0]).toEqual({ rank: 1, domain: "127.0.0.1", url: `${web.base}/p1`, title: "Title 1", pageType: "other", h1: "Page 1", h2: ["Pricing", "Only 1"], words: 105, fetched: true, note: null });
     expect(await costs()).toEqual([{ endpoint: "serp/google/organic/live/advanced", client_id: "alpha", c: 0.006 }]);
+  });
+
+  it("a result Google hid behind a redirect is never read or shown as google.com; the resolved ones are used", async () => {
+    const goto = (n: number) => ({ type: "organic", rank_group: n, rank_absolute: n, domain: "google.com", url: `https://google.com/goto?url=CAESawHEIkXX${n}&gsessionid=abc`, title: `Hidden ${n}` });
+    dfsReply = okSerp([goto(1), ...organic([`${web.base}/p1`]).map((o) => ({ ...o, rank_group: 2 })), goto(3), { ...goto(4), url: "https://www.google.com/url?q=https://x.example/&sa=U" }]);
+    const c = await prepareJobContext(deps(), job());
+    expect(c.serp!.summary).not.toMatch(/google\.com/i);
+    expect(c.serp!.summary).toContain('1. (site not known) | not fetched (Google did not give this result\'s address) | title: "Hidden 1"');
+    expect(c.serp!.summary).toContain('H1: "Page 1"');
+    expect(c.competitors!.map((x) => x.url)).toEqual([`${web.base}/p1`]);
+    const [s] = await snaps();
+    expect(s.results.map((r: any) => [r.rank, r.domain, r.url, r.fetched])).toEqual([[1, "", "", false], [2, "127.0.0.1", `${web.base}/p1`, true], [3, "", "", false], [4, "", "", false]]);
+    // every address hidden: a brief with titles only, saved but not reused, so the next job asks again
+    await admin.query("DELETE FROM serp_snapshots"); dfs.hits.length = 0;
+    dfsReply = okSerp([goto(1), goto(2)]);
+    const none = await prepareJobContext(deps(), job());
+    expect(none.competitors).toBeUndefined(); expect(none.serp!.summary).toContain('title: "Hidden 2"');
+    await prepareJobContext(deps(), job()); expect(dfs.hits).toHaveLength(2);
+    // a snapshot saved before this fix (the redirect kept as the address, google.com as the site) is not reused either
+    await admin.query("UPDATE serp_snapshots SET results = $1", [JSON.stringify([{ rank: 1, domain: "google.com", url: "https://google.com/goto?url=abc", title: "t", pageType: null, h1: "", h2: [], words: null, fetched: false, note: "robots.txt disallows it" }])]);
+    dfsReply = okSerp(organic([`${web.base}/p1`]));
+    expect((await prepareJobContext(deps(), job())).serp!.summary).toContain('H1: "Page 1"'); expect(dfs.hits).toHaveLength(3);
+  });
+  it("tells a Google redirect from a real page on a Google site", () => {
+    for (const u of ["https://google.com/goto?url=abc", "https://www.google.com/goto?url=abc&x=1", "https://www.google.co.uk/url?q=https://a.example", "http://google.com/goto/"]) expect(isGoogleRedirect(u)).toBe(true);
+    for (const u of ["https://support.google.com/business/answer/1", "https://www.google.com/business/", "https://notgoogle.com/goto?url=a", "https://google.com.evil.example/goto?url=a", "https://workspace.google.com/", "not a url", ""]) expect(isGoogleRedirect(u)).toBe(false);
   });
 
   it("reuses a snapshot under 7 days old for free, reading only the top pages again; an older one is replaced", async () => {
