@@ -168,7 +168,7 @@ export function formatExplain(run: ExplainRun, criteria: string[], clientId: str
         : `  With today's scoring rules: overall ${fmt(v.rescored.overall, 1)}  ·  ${criteria.map((c) => `${c} ${(v.rescored as any).scores?.[c] ?? "n/a"}`).join(", ")}${v.rescored.caps.length ? "  ·  caps: " + v.rescored.caps.join("; ") : ""}`);
       if (v.scoring === "v3") {
         const cl = v.claims ?? [];
-        L.push(`  Claims: ${cl.filter((c: any) => c.class === "fabricated" && c.verified).length} fabricated, ${cl.filter((c: any) => c.class !== "fabricated" && c.verified).length} unsupported, ${cl.filter((c: any) => !c.verified).length} unverified`);
+        L.push(`  Claims: ${cl.filter((c: any) => c.class === "fabricated" && c.verified).length} fabricated, ${cl.filter((c: any) => c.class === "unsupported" && c.verified).length} unsupported, ${cl.filter((c: any) => c.class === "stretch" && c.verified).length} stretch, ${cl.filter((c: any) => !c.verified).length} unverified`);
         const fc = v.failedChecks ?? [];
         if (fc.length) L.push(`  Checks not passed (${fc.length}): ${fc.map((c: any) => `${c.id} ${c.grade}`).join(", ")}`);
       }

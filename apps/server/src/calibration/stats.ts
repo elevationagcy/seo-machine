@@ -142,15 +142,16 @@ export function capSummary(rs: ReviewResult[]) {
 /** v3 claims ledger totals. Unverified = the quote was not found in the text (kept, not scored). */
 export function claimTotals(rs: ReviewResult[]) {
   const ok = okReviews(rs);
-  let fabricated = 0, unsupported = 0, unverified = 0;
+  let fabricated = 0, unsupported = 0, unverified = 0, stretch = 0;
   for (const r of ok) for (const c of r.claims ?? []) {
     if (!c.verified) unverified++;
     else if (c.duplicate) continue;
     else if (c.class === "fabricated") fabricated++;
     else if (c.class === "unsupported") unsupported++;
+    else if (c.class === "stretch") stretch++;
   }
   const withOpen = ok.filter((r) => num(r.openClaims) !== null);
-  return { fabricated, unsupported, unverified, zeroOpen: withOpen.filter((r) => r.openClaims === 0).length, reviewsWithLedger: withOpen.length };
+  return { fabricated, unsupported, stretch, unverified, zeroOpen: withOpen.filter((r) => r.openClaims === 0).length, reviewsWithLedger: withOpen.length };
 }
 
 /** The checks failed (or partly met) most often, most first; ties by check id. */
@@ -260,7 +261,7 @@ export function buildReport(i: ReportInput) {
   L.push(`- Reviews that hit "overall capped at accuracy + 1": ${caps.accuracyCap} of ${caps.reviews} (v2 stored rounds: ${base.roundCaps} of ${base.rounds})`);
   L.push(`- Reviews with accuracy 5 or lower: ${caps.accuracyAtMost5} of ${caps.reviews}`);
   if (i.scoring === "v3") {
-    L.push(`- Verified fabricated claims: ${claims.fabricated}; verified unsupported claims: ${claims.unsupported}; unverified claims (quote not found in the text, not scored): ${claims.unverified}`);
+    L.push(`- Verified fabricated claims: ${claims.fabricated}; verified unsupported claims: ${claims.unsupported}; stretches (low risk, not blocking): ${claims.stretch}; unverified claims (quote not found in the text, not scored): ${claims.unverified}`);
     L.push(`- Reviews with no open claims (openClaims = 0): ${claims.zeroOpen} of ${claims.reviewsWithLedger}`);
   }
   L.push("");

@@ -234,7 +234,7 @@ describe("calibration run", () => {
     expect(run).toMatchObject({ scoring: "v3", repeat: 2, complete: true, reviewsDone: 24 });
     if (hasV3) {
       // with the kernel's v3: the ledger and the checklist come through into the report and the record
-      expect(r.text).toContain("Verified fabricated claims: 24; verified unsupported claims: 0; unverified claims (quote not found in the text, not scored): 24");
+      expect(r.text).toContain("Verified fabricated claims: 24; verified unsupported claims: 0; stretches (low risk, not blocking): 0; unverified claims (quote not found in the text, not scored): 24");
       expect(r.text).toContain("Reviews with no open claims (openClaims = 0): 0 of 24");
       expect(r.text).toMatch(/\| h1 \| No AI tells: .* \| 24 \| 0 \| 24 \|/);
       expect(r.text).toMatch(/\| s4 \| Specific to this keyword: .* \| 0 \| 24 \| 24 \|/);
@@ -251,7 +251,7 @@ describe("calibration run", () => {
       expect(ex.text).toContain("open claims: 1");
       // the stored replies are scored again with the rules installed now, without any AI call
       expect(ex.text).toMatch(/With today's scoring rules: overall \d/);
-      expect(ex.text).toContain("Claims: 1 fabricated, 0 unsupported, 1 unverified");
+      expect(ex.text).toContain("Claims: 1 fabricated, 0 unsupported, 0 stretch, 1 unverified");
       expect(ex.text).toContain("Checks not passed (2): h1 fail, s4 partial");
       expect(ex.text).toMatch(/With today's scoring rules, the same \d+ stored reviews? average/);
     }
@@ -312,8 +312,10 @@ const reportInput = (reviews: ReviewResult[], repeat: number) => ({
 
 describe("calibration statistics", () => {
   it("parses the options and refuses bad ones", () => {
-    expect(parseArgs([])).toEqual({ clientId: "monetize-brands", yes: false, explain: false, scoring: null, repeat: null });
-    expect(parseArgs(["--client", "x", "--scoring", "v3", "--repeat", "5", "--yes"])).toEqual({ clientId: "x", yes: true, explain: false, scoring: "v3", repeat: 5 });
+    expect(parseArgs([])).toEqual({ clientId: "monetize-brands", yes: false, explain: false, scoring: null, repeat: null, limit: null });
+    expect(parseArgs(["--client", "x", "--scoring", "v3", "--repeat", "5", "--yes"])).toEqual({ clientId: "x", yes: true, explain: false, scoring: "v3", repeat: 5, limit: null });
+    expect(parseArgs(["--limit", "3"]).limit).toBe(3);
+    expect(() => parseArgs(["--limit", "0"])).toThrow(/--limit/);
     expect(() => parseArgs(["--repeat", "6"])).toThrow(/1 to 5/);
     expect(() => parseArgs(["--repeat", "0"])).toThrow(/1 to 5/);
     expect(() => parseArgs(["--repeat", "1.5"])).toThrow(/1 to 5/);
@@ -396,7 +398,7 @@ describe("calibration statistics", () => {
       failedChecks: [{ id: "h1", grade: "fail", quote: "", fix: "" }, { id: "s4", grade: "partial", quote: "", fix: "" }] });
     const r2 = rv("B", 1, 8, all(8), { scoring: "v3", openClaims: 0, claims: [], failedChecks: [{ id: "h1", grade: "fail", quote: "", fix: "" }, { id: "a3", grade: "fail", quote: "", fix: "" }] });
     const r3: ReviewResult = { assetId: "B", keyword: "beta", scoring: "v3", repeat: 2, ok: false, error: "x" };
-    expect(claimTotals([r1, r2, r3])).toEqual({ fabricated: 1, unsupported: 1, unverified: 1, zeroOpen: 1, reviewsWithLedger: 2 });
+    expect(claimTotals([r1, r2, r3])).toEqual({ fabricated: 1, unsupported: 1, stretch: 0, unverified: 1, zeroOpen: 1, reviewsWithLedger: 2 });
     const cat = [{ id: "h1", text: "No AI tells" }, { id: "s4", text: "Specific | to this keyword" }, { id: "a3", text: "Placeholders" }];
     expect(topFailedChecks([r1, r2, r3], cat)).toEqual([
       { id: "h1", text: "No AI tells", fail: 2, partial: 0, count: 2 },
@@ -406,7 +408,7 @@ describe("calibration statistics", () => {
     expect(topFailedChecks([r1, r2], cat, 1)).toHaveLength(1);
     expect(criterionMeans([r1, r2, r3], ["grammar", "x"])).toEqual({ grammar: 7, x: NaN });
     const md = buildReport({ ...reportInput([r1, r2], 1), scoring: "v3", catalogue: cat }).markdown;
-    expect(md).toContain("- Verified fabricated claims: 1; verified unsupported claims: 1; unverified claims (quote not found in the text, not scored): 1");
+    expect(md).toContain("- Verified fabricated claims: 1; verified unsupported claims: 1; stretches (low risk, not blocking): 0; unverified claims (quote not found in the text, not scored): 1");
     expect(md).toContain("- Reviews with no open claims (openClaims = 0): 1 of 2");
     expect(md).toContain("| h1 | No AI tells | 2 | 0 | 2 |");
     expect(md).toContain("| s4 | Specific / to this keyword | 0 | 1 | 1 |"); // a pipe in the text can't break the table

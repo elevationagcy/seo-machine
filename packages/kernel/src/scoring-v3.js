@@ -64,7 +64,7 @@ const ScoringV3 = (() => {
   CHECKS.forEach((c) => { BY_ID[c.id] = c; });
   const GRADE_VALUE = { pass: 1, partial: 0.5, fail: 0 }; // "na" is left out of the sums
   const GRADES = ["pass", "partial", "fail", "na"];
-  const CLASSES = ["fabricated", "unsupported"];
+  const CLASSES = ["fabricated", "unsupported", "stretch"]; // "stretch" added in v3.2 (D-050)
   const SEVERITIES = ["high", "medium", "low"];
   const SEV_RANK = { high: 0, medium: 1, low: 2 };
 
@@ -114,7 +114,7 @@ const ScoringV3 = (() => {
     if (!isObj(x)) return null;
     const cls = normWord(x.class != null ? x.class : x.type);
     const c = { quote: str(x.quote != null ? x.quote : x.text, 400), class: CLASSES.includes(cls) ? cls : "unsupported", why: str(x.why, 400), fix: str(x.fix, 600) };
-    if (!CLASSES.includes(cls)) c.note = "class " + JSON.stringify(x.class == null ? null : x.class) + " is not fabricated or unsupported: treated as unsupported";
+    if (!CLASSES.includes(cls)) c.note = "class " + JSON.stringify(x.class == null ? null : x.class) + " is not fabricated, unsupported or stretch: treated as unsupported";
     return c;
   }
   function normPrevStatus(s) {
@@ -155,10 +155,10 @@ const ScoringV3 = (() => {
     return round1(Math.max(0, scoreChecks(checks, criterion) - otherPenalty(otherIssues, criterion)));
   }
   /** The claims ledger on accuracy: −1.0 per unsupported (at most −4); fabricated caps at 5 − 0.5 × (F − 1); floor 2 with F ≥ 1, else 0. */
-  function accuracyFromLedger(base, F, U) {
+  function accuracyFromLedger(base, F, U, S) {
     // v3.1 (D-048): 0.5 per unsupported claim, at most 3. The first rule (1.0 each, at most 4) stacked with
     // failed accuracy checks and the accuracy + 1 cap and put pages with no fabricated fact at about 1 out of 10.
-    let a = base - Math.min(3, 0.5 * U);
+    let a = base - Math.min(3, 0.5 * U) - Math.min(1, 0.2 * (S || 0)); // v3.2: a stretch costs 0.2, at most 1
     if (F >= 1) a = Math.min(a, 5 - 0.5 * (F - 1));
     a = F >= 1 ? Math.max(2, a) : Math.max(0, a);
     return round1(a);
@@ -212,13 +212,13 @@ const ScoringV3 = (() => {
     return out;
   }
   function ledgerCounts(claims) {
-    let F = 0, U = 0, unverified = 0;
+    let F = 0, U = 0, S = 0, unverified = 0;
     for (const c of claims) {
       if (!c.verified) { unverified++; continue; }
       if (c.duplicate) continue;
-      if (c.class === "fabricated") F++; else U++;
+      if (c.class === "fabricated") F++; else if (c.class === "stretch") S++; else U++;
     }
-    return { F, U, unverified };
+    return { F, U, S, unverified };
   }
 
   /* ---------- normReview: the review in v3 shape, with v2-shaped fields for the existing screens ---------- */
@@ -235,6 +235,8 @@ const ScoringV3 = (() => {
       const e = { id, grade: GRADES.includes(g) ? g : "fail", quote: str(x.quote, 400), fix: str(x.fix, 600) };
       if (!GRADES.includes(g)) e.note = "grade " + JSON.stringify(x.grade == null ? null : x.grade) + " is not pass, partial, fail or na: counted as fail";
       else if (g === "pass" && BY_ID[id].graded && !e.quote) { e.grade = "partial"; e.note = "pass without the quoted passage this check requires: counted as partial"; }
+      // v3.2 (D-050): a partial or fail must show its evidence. With no quote at all it is the reviewer's unease, not a finding.
+      else if ((g === "partial" || g === "fail") && !e.quote) { e.given = g; e.grade = "pass"; e.note = g + " without a quote: not counted"; }
       const prev = got[id];
       if (!prev) { got[id] = e; continue; }
       // returned twice: the lower grade stands
@@ -288,7 +290,7 @@ const ScoringV3 = (() => {
     const claims = verifiedClaims || rv.claims || [];
     claims.forEach((c, i) => {
       if (c.duplicate) return;
-      out.push({ criterion: "accuracy", severity: "high", quote: c.quote, fix: "[" + c.class + "] " + (c.why ? c.why + ". " : "") + (c.fix || "Replace it with an [ADD: what is needed] placeholder or cut it.") + (c.verified === false ? " [unverified: this exact text was not found in the draft]" : ""), ref: "c" + (i + 1) });
+      out.push({ criterion: "accuracy", severity: c.class === "stretch" ? "low" : "high", quote: c.quote, fix: "[" + c.class + "] " + (c.why ? c.why + ". " : "") + (c.fix || "Replace it with an [ADD: what is needed] placeholder or cut it.") + (c.verified === false ? " [unverified: this exact text was not found in the draft]" : ""), ref: "c" + (i + 1) });
     });
     for (const o of rv.otherIssues || []) out.push({ criterion: o.criterion, severity: o.severity, quote: o.quote, fix: o.fix });
     return out.map((x, i) => [x, i]).sort((a, b) => (SEV_RANK[a[0].severity] - SEV_RANK[b[0].severity]) || a[1] - b[1]).map((p) => p[0]);
@@ -302,8 +304,8 @@ const ScoringV3 = (() => {
   /** The agency's review prompt, kept, minus v2's scoring instructions that contradict the checklist. */
   function reviewPromptV3(p) {
     return String(p)
-      .replace(DEFAULT_SCORE_SENTENCE, "Grade every check in the checklist below and be very critical: a pass means a senior editor would change nothing for that check.")
-      .replace(DEFAULT_INVENTED_SENTENCE, "Check accuracy against the client profile: list every fabricated or unsupported claim, as defined below.")
+      .replace(DEFAULT_SCORE_SENTENCE, "Grade every check in the checklist below against what the check says, and back every partial or fail with the exact text that falls short.")
+      .replace(DEFAULT_INVENTED_SENTENCE, "Check accuracy against the client profile: list every fabricated, unsupported or stretched claim, as defined below.")
       .replace(/\s*[;,]\s*a typical competent first draft is a 6(?=[.;,!]|\s*$)/gi, "")
       .replace(/(^|\s)a typical competent first draft is a 6\s*[.;,!]?/gi, "$1")
       .replace(/[ \t]{2,}/g, " ").trim();
@@ -322,7 +324,8 @@ const ScoringV3 = (() => {
       "- Every check id must be returned exactly once in checks, with grade \"pass\", \"partial\", \"fail\" or \"na\". A check left out counts as a fail.",
       "- quote is the exact text copied from the draft (at most 200 characters): for fail or partial, the text that shows the problem; for a pass on a check marked ★, the strongest passage that earns the pass. It may be empty for a pass on other checks, and is \"(absent)\" when the failure is that something is missing.",
       "- fix is required for fail and partial: the concrete replacement text or a precise instruction.",
-      "- Grade strictly. \"pass\" means a skeptical senior editor would change nothing for this check. When in doubt between two grades, give the lower. \"na\" only when the check can't apply to this asset type.",
+      "- Grade each check against what it says, nothing more. \"pass\": the draft meets the check. \"partial\": it meets most of it, and you can quote the one passage that falls short. \"fail\": it plainly does not meet it, or the thing it requires is missing. \"na\" only when the check can't apply to this asset type.",
+      "- A partial or fail without an exact quote from the draft (or \"(absent)\" for something missing) is not counted, so do not give one on a general impression. A competent draft passes most checks. If you are about to give partial to most of them, you are grading unease, not the checks: go back and keep only the ones you can point to.",
       "",
       checklistText(),
       "",
@@ -330,9 +333,11 @@ const ScoringV3 = (() => {
       "- claims lists only statements presented as fact about this business (or its clients, results, people, prices, places, credentials) that can't be traced to " + facts + ".",
       "- \"fabricated\": a specific hard fact. A number, name, date, year, price, credential, licence, award, review, client, or a result; also a real figure attached to the wrong channel, client, period or basis. Examples: a row labelled \"Meta\" carrying a spend figure the profile gives as total spend; \"clients include ADU builders\" when the profile lists that as a target niche.",
       "- \"unsupported\": a specific statement about how the business operates (scope, process, policy, team, terms) that the profile neither states nor directly implies. Examples: \"team members sit in the same room\"; \"landing pages are included as standard\"; \"fees are set by scope\".",
+      "- \"stretch\": the profile says something close, and the page words it more strongly or more specifically. Example: the profile says content is produced in house; the page says \"our in-house team plans, films and edits every ad\". Low risk: it costs little and the owner confirms it at the fact check.",
       "- Not a claim, do not list: general statements about the industry or how marketing works; opinions and advice; call-to-action wording; a faithful paraphrase or summary of a profile fact; a reasonable everyday implication of a stated fact (the profile says \"in-house team of eight\", the page says \"our in-house team\"). If such a sentence is weak, it belongs under the human checks.",
       "- Also not claims: a suggested photo, image or screenshot (if it may not exist, say so in missingFacts); a difference of emphasis from the profile's wording, such as \"usually\" for \"often\" (if it overstates, fail check a2); another way of naming the service area the profile states.",
       "- The test for a claim: a customer could rely on the statement, and it could be untrue of this business. If either part fails, it is not a claim.",
+      "- If your own reason for listing something would be \"the profile supports this\", \"the figures match\" or \"a general statement\", it is not a claim: leave it out.",
       "- [ADD: ...] placeholders are never claims. List what each needs in missingFacts.",
       "- For each claim, quote is the exact claim text copied character for character from one place in the draft (the shortest span that carries the claim, at most 200 characters; never paraphrase or join separate passages, because code checks that the quote is in the draft), why says what the profile does or does not say, and fix is the replacement text or the [ADD: ...] placeholder to use.",
       "",
@@ -349,7 +354,7 @@ const ScoringV3 = (() => {
     return [
       "{",
       "  \"checks\": [{\"id\": string, \"grade\": \"pass\"|\"partial\"|\"fail\"|\"na\", \"quote\": string, \"fix\": string}],",
-      "  \"claims\": [{\"quote\": string, \"class\": \"fabricated\"|\"unsupported\", \"why\": string, \"fix\": string}],",
+      "  \"claims\": [{\"quote\": string, \"class\": \"fabricated\"|\"unsupported\"|\"stretch\", \"why\": string, \"fix\": string}],",
       "  \"otherIssues\": [{\"criterion\": " + crit + ", \"severity\": \"high\"|\"medium\"|\"low\", \"quote\": string, \"fix\": string}],",
       extra.length ? "  \"extraScores\": {" + extra.map((x) => "\"" + x.key + "\": number").join(", ") + "}," : null,
       opts.previous ? "  \"previous\": [{\"ref\": string, \"status\": \"fixed\"|\"not_fixed\"|\"partly_fixed\"}]," : null,
@@ -366,7 +371,7 @@ const ScoringV3 = (() => {
   function previousFindings(prev) {
     if (!prev || !prev.review || prev.review.scoring !== "v3") return [];
     const out = [];
-    for (const c of prev.review.checks || []) {
+    for (const c of (prev.scored && prev.scored.checks) || prev.review.checks || []) {
       if (c.missing || (c.grade !== "fail" && c.grade !== "partial")) continue;
       out.push({ ref: c.id, text: c.id + " (" + c.grade + "; " + BY_ID[c.id].text + ")" + (c.quote ? " Text: \"" + c.quote + "\"" : "") + (c.fix ? " Fix: " + c.fix : "") });
     }
@@ -417,10 +422,21 @@ const ScoringV3 = (() => {
     if (!rv || rv.scoring !== "v3") throw new Error("scoring v3: this review is not a v3 review (normalise it with the same kernel's normReview / reviewHelpers)");
     if (!v2.scoreVersion) throw new Error("scoring v3: not installed in the Runner");
     const claims = verifyClaims(rv.claims || [], v.asset);
-    const { F, U, unverified } = ledgerCounts(claims);
-    const before = rv.scores.accuracy;
-    const after = accuracyFromLedger(before, F, U);
-    const scored = v2.scoreVersion({ asset: v.asset, review: Object.assign({}, rv, { scores: Object.assign({}, rv.scores, { accuracy: after }) }) }, env);
+    const { F, U, S, unverified } = ledgerCounts(claims);
+    // v3.2 (D-050): a partial or fail whose quoted text is not in the draft is not counted (the same
+    // evidence rule as for claims). "(absent)" stays valid for something that is missing.
+    const hay = haystacks(v.asset);
+    let dropped = 0;
+    const checks = (rv.checks || []).map((c) => {
+      if ((c.grade !== "partial" && c.grade !== "fail") || c.missing || !c.quote || /^\(?absent\)?$/i.test(String(c.quote).trim()) || quoteInDraft(c.quote, hay)) return c;
+      dropped++;
+      return Object.assign({}, c, { given: c.grade, grade: "pass", note: (c.note ? c.note + "; " : "") + c.grade + " with a quote that is not in the draft: not counted" });
+    });
+    const base = Object.assign({}, rv.scores);
+    if (dropped) for (const c of CRIT5) base[c] = criterionScore(checks, rv.otherIssues, c);
+    const before = base.accuracy;
+    const after = accuracyFromLedger(before, F, U, S);
+    const scored = v2.scoreVersion({ asset: v.asset, review: Object.assign({}, rv, { scores: Object.assign({}, base, { accuracy: after }) }) }, env);
     // v3.1 (D-048): "overall capped at accuracy + 1" is for fabricated facts. With none, unsupported
     // claims are enforced by the open-claims gate (no "passed", keep revising), and the overall is
     // the mean of the criteria, held to accuracy + 3 at most, so the number still tells pages apart.
@@ -436,18 +452,20 @@ const ScoringV3 = (() => {
       if ((rv.clientFactsUsed || []).length < 3 && overall > 8) { overall = 8; if (scored.caps.indexOf(FACTS) < 0) scored.caps.push(FACTS); }
       scored.overall = round1(overall);
     }
-    scored.rawScores = rv.scores; // check-derived, before the ledger and the caps
+    scored.rawScores = base; // check-derived (evidence verified), before the ledger and the caps
+    scored.checks = checks;
     scored.scoring = "v3";
     scored.claims = claims;
     scored.openClaims = F + U;
-    scored.ledger = { fabricated: F, unsupported: U, unverified, accuracyBefore: before, accuracyAfter: after };
+    scored.ledger = { fabricated: F, unsupported: U, stretch: S, unverified, accuracyBefore: before, accuracyAfter: after };
     return scored;
   }
   function issuesText(v) {
     const rv = v.review;
     if (!rv || rv.scoring !== "v3") return v2.issuesText(v);
     const claims = (v.scored && v.scored.claims) || rv.claims || [];
-    return v2.issuesText({ review: { verdict: rv.verdict, issues: issuesOf(rv, claims), inventedClaims: inventedOf(claims), missingFacts: rv.missingFacts }, scored: v.scored });
+    const eff = v.scored && v.scored.checks ? Object.assign({}, rv, { checks: v.scored.checks }) : rv;
+    return v2.issuesText({ review: { verdict: rv.verdict, issues: issuesOf(eff, claims), inventedClaims: inventedOf(claims), missingFacts: rv.missingFacts }, scored: v.scored });
   }
   /** The knowledge-base rubric as background, without v2's "9 vs 6" scale and its "any invention = fail" rule (the claims rules replace it). */
   function rubricV3() {
@@ -497,7 +515,7 @@ const ScoringV3 = (() => {
     e.modelOverall = null;
     e.issues = issuesOf(rv, claims);
     e.inventedClaims = inventedOf(claims);
-    e.checks = rv.checks.map((c) => { const x = { id: c.id, grade: c.grade, quote: c.quote, fix: c.fix }; if (c.note) x.note = c.note; if (c.missing) x.missing = true; return x; });
+    e.checks = ((v.scored && v.scored.checks) || rv.checks).map((c) => { const x = { id: c.id, grade: c.grade, quote: c.quote, fix: c.fix }; if (c.note) x.note = c.note; if (c.missing) x.missing = true; if (c.given) x.given = c.given; return x; });
     e.claims = claims.map((c) => { const x = { quote: c.quote, class: c.class, why: c.why, fix: c.fix, verified: !!c.verified }; if (c.duplicate) x.duplicate = true; if (c.note) x.note = c.note; return x; });
     e.openClaims = openClaimsOf(v);
     return e;

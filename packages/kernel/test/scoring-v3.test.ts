@@ -40,7 +40,7 @@ function rawReview(o: { grades?: Record<string, string>; omit?: string[]; claims
       const grade = g[id] ?? "pass";
       const bad = grade !== "pass" && grade !== "na";
       const star = S.CHECKS.find((c) => c.id === id)!.graded;
-      return { id, grade, quote: bad ? "quoted problem for " + id : grade === "pass" && star ? "the passage that earns " + id : "", fix: bad ? "fix for " + id : "" };
+      return { id, grade, quote: bad ? "(absent)" : grade === "pass" && star ? "the passage that earns " + id : "", fix: bad ? "fix for " + id : "" };
     }),
     claims: o.claims ?? [],
     otherIssues: o.other ?? [],
@@ -252,7 +252,7 @@ describe("v3 prompts", () => {
       "\"fabricated\": a specific hard fact.", "a row labelled \"Meta\" carrying a spend figure the profile gives as total spend",
       "\"unsupported\": a specific statement about how the business operates", "\"team members sit in the same room\"",
       "Not a claim, do not list:", "\"in-house team of eight\"", "[ADD: ...] placeholders are never claims.",
-      "Every check id must be returned exactly once", "When in doubt between two grades, give the lower.", "\"na\" only when the check can't apply",
+      "Every check id must be returned exactly once", "A partial or fail without an exact quote from the draft", "\"stretch\": the profile says something close", "it is not a claim: leave it out", "\"na\" only when the check can't apply",
       "otherIssues is for real problems no check covers. Don't repeat a failed check there.", "Use the rubric below as background for judging each check.",
     ]) expect(first, t).toContain(t);
   });
@@ -262,13 +262,13 @@ describe("v3 prompts", () => {
     expect(first).not.toContain("\"scores\":");
     expect(first).not.toContain("\"overall\": number");
     expect(first).toContain("\"checks\": [{\"id\": string, \"grade\": \"pass\"|\"partial\"|\"fail\"|\"na\", \"quote\": string, \"fix\": string}]");
-    expect(first).toContain("\"claims\": [{\"quote\": string, \"class\": \"fabricated\"|\"unsupported\", \"why\": string, \"fix\": string}]");
+    expect(first).toContain("\"claims\": [{\"quote\": string, \"class\": \"fabricated\"|\"unsupported\"|\"stretch\", \"why\": string, \"fix\": string}]");
     expect(first.startsWith("You are the strictest editor at an SEO agency.")).toBe(true);
     // the default review prompt's v2 scoring sentences, which contradict the checklist and the claims rules, are replaced
     expect(first).not.toContain("is an invented claim and must be listed");
     expect(first).not.toContain("Score each of the five criteria out of 10");
-    expect(first).toContain("Check accuracy against the client profile: list every fabricated or unsupported claim, as defined below.");
-    expect(first).toContain("Grade every check in the checklist below and be very critical: a pass means a senior editor would change nothing for that check.");
+    expect(first).toContain("Check accuracy against the client profile: list every fabricated, unsupported or stretched claim, as defined below.");
+    expect(first).toContain("Grade every check in the checklist below against what the check says, and back every partial or fail with the exact text that falls short.");
     // the rubric is kept as background, without v2's "9 vs 6" scale and "any material invention = fail" rule
     expect(first).toContain("## Reviewer rubric (background for the checks)");
     expect(first).toContain("**2. Factual accuracy, no invented claims**");
@@ -316,7 +316,7 @@ describe("v3 prompts", () => {
     const refs = block.split("\n").slice(1).map((l) => /^- (\S+) /.exec(l)![1]);
     expect(refs).toEqual(["h1", "s4", "c1", "c2"]); // na, pass and the missing e6 are not findings
     expect(block).toContain("- h1 (fail; No AI tells");
-    expect(block).toContain("Text: \"quoted problem for h1\" Fix: fix for h1");
+    expect(block).toContain("Text: \"(absent)\" Fix: fix for h1");
     expect(block).toContain("- c1 (unsupported claim) Text: \"so nothing falls between vendors\" Why: not in profile Fix: cut");
     expect(block).toContain("- c2 (fabricated claim; its quote was not found in that draft)");
     expect(p).toContain("\"previous\": [{\"ref\": string, \"status\": \"fixed\"|\"not_fixed\"|\"partly_fixed\"}],");
@@ -367,12 +367,14 @@ describe("validateReview and normReview", () => {
     const raw = { checks: keyed, claims: [{ quote: "a claim", class: "Fabricated" }, "plain string claim", { quote: "odd", class: "invented", why: "w" }], otherIssues: [{ criterion: "SEO", severity: "HIGH", quote: "q", fix: "f", note: "x" }, { criterion: "made-up", severity: "urgent" }], unknownField: { a: 1 }, clientFactsUsed: FACTS, verdict: "v" };
     expect(validate(raw)).toBe("");
     const r = S.normReview(raw, CRIT);
-    expect(r.checks.map((c) => c.grade).slice(0, 3)).toEqual(["pass", "fail", "partial"]);
+    expect(r.checks.map((c) => c.grade).slice(0, 3)).toEqual(["pass", "fail", "pass"]);
+    // v3.2: a partial given with no quote at all is not counted
+    expect(r.checks[2]).toMatchObject({ given: "partial", note: "partial without a quote: not counted" });
     expect(r.checks.every((c) => !c.missing)).toBe(true);
     expect(r.claims).toEqual([
       { quote: "a claim", class: "fabricated", why: "", fix: "" },
       { quote: "plain string claim", class: "unsupported", why: "", fix: "", note: "given as plain text: treated as unsupported" },
-      { quote: "odd", class: "unsupported", why: "w", fix: "", note: "class \"invented\" is not fabricated or unsupported: treated as unsupported" },
+      { quote: "odd", class: "unsupported", why: "w", fix: "", note: "class \"invented\" is not fabricated, unsupported or stretch: treated as unsupported" },
     ]);
     expect(r.otherIssues).toEqual([{ criterion: "seo", severity: "high", quote: "q", fix: "f" }, { criterion: "seo", severity: "medium", quote: "", fix: "" }]);
     expect(r.modelOverall).toBeNull();
@@ -535,7 +537,7 @@ describe("claims: quote verification and the ledger in scoreVersion", () => {
     expect(scored.overall).toBe(9.9);
     expect(scored.overall).toBeGreaterThan(8);
     expect(scored.openClaims).toBe(1);
-    expect(scored.ledger).toEqual({ fabricated: 0, unsupported: 1, unverified: 0, accuracyBefore: 10, accuracyAfter: 9.5 });
+    expect(scored.ledger).toEqual({ fabricated: 0, unsupported: 1, stretch: 0, unverified: 0, accuracyBefore: 10, accuracyAfter: 9.5 });
     expect(scored.caps).toEqual([]);
   });
   it("one fabricated number caps accuracy at 5 and the overall at 6.0", () => {
@@ -580,6 +582,37 @@ describe("claims: quote verification and the ledger in scoreVersion", () => {
     expect(f.scores.accuracy).toBe(5);
     expect(f.overall).toBe(6); // mean 9, capped at 5 + 1
     expect(f.caps).toEqual(["overall capped at accuracy + 1 (accuracy below 8)"]);
+  });
+  it("v3.2: a partial or fail whose quote is not in the draft is not counted; one with a real quote or (absent) is", () => {
+    const real = "You keep ownership of the ad accounts";
+    const raw = rawReview();
+    const set = (id: string, grade: string, quote: string) => Object.assign(raw.checks.find((c: any) => c.id === id), { grade, quote, fix: "fix it" });
+    set("g1", "partial", "this sentence is nowhere in the draft at all");
+    set("g2", "partial", real);
+    set("g3", "fail", "(absent)");
+    const { scored, review } = score(K3, strong, raw);
+    expect(review.scores.grammar).toBe(6.7); // as returned: 2 partial + 1 fail of 6
+    expect(scored.scores.grammar).toBe(7.5); // g1 not counted: 1 partial + 1 fail of 6
+    expect(scored.checks.find((c: any) => c.id === "g1")).toMatchObject({ grade: "pass", given: "partial" });
+    expect(scored.checks.find((c: any) => c.id === "g2").grade).toBe("partial");
+    expect(scored.checks.find((c: any) => c.id === "g3").grade).toBe("fail");
+  });
+  it("v3.2: the blanket-partial review from the owner's run (every check partial, no usable quotes) no longer scores 5 across the board", () => {
+    const raw = rawReview();
+    for (const c of raw.checks) Object.assign(c, { grade: "partial", quote: "", fix: "tighten" });
+    const { scored } = score(K3, strong, raw);
+    // ★ checks keep their partial (a pass there needs its quote); the rest are not counted
+    expect(scored.scores.grammar).toBe(10);
+    expect(scored.scores.human).toBeGreaterThan(5);
+  });
+  it("v3.2: a stretch costs 0.2 (at most 1), is not an open claim and does not block a pass", () => {
+    const qs = ["One small in-house team", "Work starts with a free 30-minute call", "Owners with a strong reputation"];
+    const { scored } = score(K3, strong, rawReview({ claims: qs.map((q) => claim(q, "stretch")) }));
+    expect(scored.ledger).toMatchObject({ fabricated: 0, unsupported: 0, stretch: 3 });
+    expect(scored.scores.accuracy).toBe(9.4);
+    expect(scored.openClaims).toBe(0);
+    expect(S.accuracyFromLedger(10, 0, 0, 9)).toBe(9);
+    expect(S.accuracyFromLedger(10, 0, 2, 1)).toBe(8.8);
   });
   it("the case that motivated v3.1: failed accuracy checks plus seven unsupported claims no longer score about 1", () => {
     const qs = ["One small in-house team", "Work starts with a free 30-minute call", "Owners with a strong reputation", "You keep ownership of the ad accounts", "Most engagements begin with the two or three areas", "Clients rarely need every service at once", "so nothing falls between vendors"];
@@ -665,7 +698,7 @@ describe("issuesText (what the reviser receives)", () => {
     expect(review).toMatch(/Scores out of 10 \(after automatic caps\): grammar 10, accuracy 9\.5, human 8, seo 9\.8, aeo 8\.8; overall 9\.2\./);
     expect(review).toContain("1. [high][accuracy] Text: \"so nothing falls between vendors\" Fix: [unsupported] not stated. cut");
     expect(review).toContain("2. [high][accuracy] Text: \"Since 1999\" Fix: [fabricated] no year. cut [unverified: this exact text was not found in the draft]");
-    expect(review).toContain("3. [medium][aeo] Text: \"quoted problem for e1\" Fix: [e1: The first one or two sentences answer the main question directly.] fix for e1");
+    expect(review).toContain("3. [medium][aeo] Text: \"(absent)\" Fix: [e1: The first one or two sentences answer the main question directly.] fix for e1");
     expect(review).toContain("4. [medium][seo] Text: \"q\" Fix: other fix");
     expect(review).toContain("Invented claims (not in the client profile). Replace each with an [ADD: ...] placeholder or cut it:\n- [unsupported] \"so nothing falls between vendors\" (not stated)\n- [fabricated] \"Since 1999\" (no year) [unverified: this exact text was not found in the draft]");
     expect(review).toContain("Facts the editor says are missing. Do not invent them; use [ADD: ...] placeholders where they belong:\n- Business phone number");
@@ -745,7 +778,7 @@ describe("pipeline with scoring v3", () => {
     expect(h0.inventedClaims).toEqual(["[unsupported] \"so nothing falls between vendors\" (the profile does not say how vendors are coordinated)"]);
     expect(h0.issues[0]).toMatchObject({ severity: "high", criterion: "accuracy", quote: "so nothing falls between vendors", ref: "c1" });
     expect(h0.caps).toEqual(["human capped at 8 (automatic check found a high-severity AI tell)"]);
-    expect(first.asset.history[1].checks.find((c: any) => c.id === "h3")).toMatchObject({ grade: "partial", quote: "quoted problem for h3", fix: "fix for h3" });
+    expect(first.asset.history[1].checks.find((c: any) => c.id === "h3")).toMatchObject({ grade: "partial", quote: "(absent)", fix: "fix for h3" });
   });
 
   it("(d) run another round: reuses the stored v3 review, revises, reviews with previous findings", async () => {

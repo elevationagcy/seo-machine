@@ -53,7 +53,7 @@ One JSON object:
 ```
 {
   "checks": [ { "id": "g1", "grade": "pass"|"partial"|"fail"|"na", "quote": string, "fix": string } , ... one entry per check id in section 4 ],
-  "claims": [ { "quote": string, "class": "fabricated"|"unsupported", "why": string, "fix": string } ],
+  "claims": [ { "quote": string, "class": "fabricated"|"unsupported"|"stretch", "why": string, "fix": string } ],
   "otherIssues": [ { "criterion": "grammar"|"accuracy"|"human"|"seo"|"aeo"|<extra key>, "severity": "high"|"medium"|"low", "quote": string, "fix": string } ],
   "extraScores": { "<extra key>": number },          // only when the agency defined extra criteria (House.extraCriteria)
   "previous": [ { "ref": string, "status": "fixed"|"not_fixed"|"partly_fixed" } ],   // only when previous findings were given
@@ -147,6 +147,10 @@ accuracy = max(2, accuracy) when F ≥ 1, else max(0, accuracy)
 - "Overall capped at accuracy + 1" applies only when there is a fabricated fact. With none, the overall is the mean of the criteria, held to accuracy + 3 when accuracy is below 7. Unsupported claims are enforced by the open-claims gate, which is unchanged: no "passed" and keep revising.
 - The claim rules gained a two-part test (a customer could rely on it, and it could be untrue of this business) and three more "not a claim" cases: suggested images, differences of emphasis, and other names for the stated service area.
 
+**v3.2 correction (28 Dec 2026, D-050).** The saved records of that run showed two reviewer habits the first prompt had invited:
+- **Blanket partials.** 22 to 28 of the 29 checks came back "partial" on every review, which puts every criterion near 5 whatever the page says. The prompt had said "when in doubt, give the lower grade". Now: a check is graded against what it says; a partial or fail must quote the exact text that falls short (or "(absent)" for something missing); one with no quote, or with a quote that is not in the draft, is **not counted** and is not sent to the reviser.
+- **Listing non-claims.** Several listed claims carried the reviewer's own note that the profile supports them, that the figures match, or that the sentence is a general statement. Most of the rest were the page wording a profile fact more specifically. Now: the reviewer is told to leave out anything its own reason would call supported, matching or general, and a third class exists, **stretch** (the profile says something close and the page words it more strongly). A stretch costs 0.2 accuracy (at most 1), is shown to the owner and the reviser as a low-severity item, and does not block a pass.
+
 Then v2's existing rules apply (`scoreVersion`): the two lint caps, the overall as the plain mean of the criteria used, the accuracy cap as corrected above, and the fewer-than-3-client-facts cap.
 
 **Open claims gate.** `openClaims = F + U` (verified only) is stored on the scored version. In v3:
@@ -168,6 +172,7 @@ Then v2's existing rules apply (`scoreVersion`): the two lint caps, the overall 
 
 `calibrate.js` gains:
 - `--explain` (free): reads the saved records of the last calibration run and prints, per asset, the criterion scores, the invented claims listed, and whether the accuracy cap fired. This confirms section 1, point 5.
+- `--limit N`: only the first N assets, for a cheap trial of a scoring change.
 - `--scoring v3 [--repeat N]` (default N = 2): reviews each kept text N times with v3 and reports, next to the v2 numbers: mean, the spread between repeat reviews of the same text (noise), how many reviews hit a cap, the number of fabricated and unsupported claims, and the checks that fail most often. Cost is shown before spending (about $0.07 per review).
 - A fair baseline in every report: the new mean is compared with the mean of **all** v2 rounds (6.56) as well as the kept mean (7.14), with a line explaining the difference.
 - At the end of a v3 run it asks "Switch the machine to v3 scoring now? (y/N)" and records the switch in the audit log.

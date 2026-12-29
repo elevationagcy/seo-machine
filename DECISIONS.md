@@ -360,3 +360,22 @@ The owner ran `calibrate.js --explain` (17 Dec 2026). D-043 guessed that the new
 
 ### D-049 Tracked keywords can be stopped
 The provisional rank list comes from the top 50 Search Console queries, which include unrelated searches (the owner's example: "monetize forward llc"). The Data page gains a "Tracked keywords" panel: the owner ticks keywords and stops them, resumes them, or adds his own. A stopped keyword stays in the table as inactive, so the daily refresh can't re-add it; it is no longer checked or shown in the Ranks view. Changes are audited.
+
+### D-050 Scoring v3.2: evidence for every finding, and a "stretch" class
+**Trigger.** The owner ran `--explain` on the stopped v3 run. With the v3.1 maths the same five saved reviews average 3.86, still far below v2's kept 7.23.
+
+**What the records show.**
+- Nearly every check was graded "partial" (22 to 28 of 29 per review), so each criterion sat near 5. The cause is the prompt's "when in doubt, give the lower grade".
+- The claims lists included items the reviewer itself annotated as supported by the profile, matching the profile's figures, or general statements. Most others were closer wording of a profile fact, not new facts.
+- The profile edit made the same day shows no effect in the lists.
+
+**Decision.** `docs/SCORING-V3.md` section 5, "v3.2 correction":
+- A partial or fail counts only with a quote that is in the draft, or "(absent)". The grading instruction is rewritten to match.
+- A "stretch" class is added: 0.2 each, at most 1, not blocking.
+- The reviewer is told to leave out anything its own reason would call supported, matching or general.
+
+**Guardrail 1.** Unchanged in force: fabricated facts still cap the page, and unsupported operational statements still block a pass.
+
+**Rollout.** v2 stays the machine's scoring. The next measurement is a cheap trial on the same three pages (`--scoring v3 --repeat 2 --limit 3`, about $0.45) before any full run. `--limit` is new.
+
+**Open question.** Whether v3 is worth adopting at all is decided by that trial. If two reviews of the same page still disagree widely or most checks still come back partial, the fallback is to keep v2 and take only its two cheap fixes (the narrower claim definition and no cap without a fabricated fact).

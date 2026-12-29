@@ -38,14 +38,14 @@ import { findLatestRun, formatExplain, loadCallsRun, loadRecordedRun, rescoreRec
 export const EST_PER_REVIEW: Record<ScoringMethod, number> = { v2: 0.065, v3: 0.07 };
 export const MAX_REPEAT = 5;
 
-export interface CalibrateArgs { clientId: string; yes: boolean; explain: boolean; scoring: ScoringMethod | null; repeat: number | null }
+export interface CalibrateArgs { clientId: string; yes: boolean; explain: boolean; scoring: ScoringMethod | null; repeat: number | null; limit: number | null }
 
 export function parseArgs(argv: string[]): CalibrateArgs {
   const val = (flag: string) => { const i = argv.indexOf(flag); if (i < 0) return null; const v = argv[i + 1]; if (v === undefined || v.startsWith("--")) throw new Error(`${flag} needs a value`); return v; };
-  const known = new Set(["--client", "--yes", "--explain", "--scoring", "--repeat"]);
+  const known = new Set(["--client", "--yes", "--explain", "--scoring", "--repeat", "--limit"]);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (!a.startsWith("--")) { if (i > 0 && ["--client", "--scoring", "--repeat"].includes(argv[i - 1])) continue; throw new Error(`unexpected argument: ${a}`); }
+    if (!a.startsWith("--")) { if (i > 0 && ["--client", "--scoring", "--repeat", "--limit"].includes(argv[i - 1])) continue; throw new Error(`unexpected argument: ${a}`); }
     if (!known.has(a)) throw new Error(`unknown option: ${a}`);
   }
   const scoring = val("--scoring");
@@ -56,7 +56,10 @@ export function parseArgs(argv: string[]): CalibrateArgs {
     repeat = Number(rep);
     if (!Number.isInteger(repeat) || repeat < 1 || repeat > MAX_REPEAT) throw new Error(`--repeat must be a whole number from 1 to ${MAX_REPEAT}`);
   }
-  return { clientId: val("--client") ?? "monetize-brands", yes: argv.includes("--yes"), explain: argv.includes("--explain"), scoring, repeat };
+  const lim = val("--limit");
+  let limit: number | null = null;
+  if (lim !== null) { limit = Number(lim); if (!Number.isInteger(limit) || limit < 1) throw new Error("--limit must be a whole number, 1 or more"); }
+  return { clientId: val("--client") ?? "monetize-brands", yes: argv.includes("--yes"), explain: argv.includes("--explain"), scoring, repeat, limit };
 }
 
 export interface CalibrateDeps {
@@ -120,7 +123,8 @@ export async function runCalibrate(argv: string[], deps: CalibrateDeps = {}): Pr
     /* ---- a review run ---- */
     const scoring: ScoringMethod = args.scoring ?? run.scoring;
     const repeat = args.repeat ?? (scoring === "v3" ? 2 : 1);
-    const scored = world.scored;
+    // --limit N: only the first N assets (a cheap trial of a scoring change before a full run)
+    const scored = args.limit ? world.scored.slice(0, args.limit) : world.scored;
     if (!scored.length) { out("No scored assets to compare."); return { code: 0 }; }
     const est = EST_PER_REVIEW[scoring];
     out(`Calibration for ${args.clientId}: ${scored.length} assets, ${repeat === 1 ? "one review call" : `${repeat} review calls`} each, scoring ${scoring} (model ${cfg.llm.models.reviewer}).`);

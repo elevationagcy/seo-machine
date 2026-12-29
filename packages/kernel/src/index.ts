@@ -77,7 +77,7 @@ export type V3Grade = "pass" | "partial" | "fail" | "na";
 export interface V3CheckDef { id: string; criterion: "grammar" | "accuracy" | "human" | "seo" | "aeo"; weight: number; graded: boolean; text: string }
 /** A normalised check. `note` explains a recovery (missing id, bad grade, duplicate); `missing` marks an id the reviewer left out (counted as fail). */
 export interface V3Check { id: string; grade: V3Grade; quote: string; fix: string; note?: string; missing?: true }
-export interface V3Claim { quote: string; class: "fabricated" | "unsupported"; why: string; fix: string; note?: string }
+export interface V3Claim { quote: string; class: "fabricated" | "unsupported" | "stretch"; why: string; fix: string; note?: string }
 /** A claim after quote verification against the draft. Unverified claims are kept and shown, but not scored; a repeated quote counts once (duplicate). */
 export interface V3VerifiedClaim extends V3Claim { verified: boolean; duplicate?: true }
 export interface V3Issue { criterion: string; severity: "high" | "medium" | "low"; quote: string; fix: string; ref?: string }
@@ -101,7 +101,7 @@ export interface V3Scored {
   scores: Record<string, number>; rawScores: Record<string, number>; overall: number; caps: string[];
   lint: any[]; placeholders: any[]; words: number; similarity: any;
   claims: V3VerifiedClaim[]; openClaims: number;
-  ledger: { fabricated: number; unsupported: number; unverified: number; accuracyBefore: number; accuracyAfter: number };
+  ledger: { fabricated: number; unsupported: number; stretch: number; unverified: number; accuracyBefore: number; accuracyAfter: number };
 }
 export interface ScoringV3Api {
   /** The 29 checks in spec order. */
@@ -115,7 +115,7 @@ export interface ScoringV3Api {
   scoreChecks(checks: Array<{ id: string; grade: string }>, criterion: string): number;
   otherPenalty(otherIssues: Array<{ criterion: string; severity: string }>, criterion: string): number;
   criterionScore(checks: Array<{ id: string; grade: string }>, otherIssues: Array<{ criterion: string; severity: string }>, criterion: string): number;
-  accuracyFromLedger(base: number, fabricated: number, unsupported: number): number;
+  accuracyFromLedger(base: number, fabricated: number, unsupported: number, stretch?: number): number;
   verifyClaims(claims: V3Claim[], asset: any): V3VerifiedClaim[];
   quoteInDraft(quote: string, asset: any): boolean;
   [k: string]: any;
