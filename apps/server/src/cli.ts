@@ -11,6 +11,8 @@
  *   rotate-master-key           rewrap every stored secret under NEW_MASTER_KEY
  *   alert-test                  send a test alert to Telegram and email
  *   budget                      this month's AI spend against the budgets
+ *   google-verify <domain> [client-id]   make the Google service account a verified owner of a domain
+ *                               (when Search Console's Add-user screen refuses its email); shows the DNS record to add
  *
  * Commands that change accounts or secrets are written to the audit log as actor "system".
  * Secrets are read from the terminal without echo and never printed.
@@ -26,6 +28,9 @@ import { loadConfig } from "./config.js";
 import { MasterKey, rewrap, seal, type Sealed } from "./crypto/envelope.js";
 import { createDb, scoped } from "./db/client.js";
 import { audit } from "./repo/audit.js";
+import { loadServiceAccount } from "./data/google.js";
+import { cleanDomain, confirmDomain, getDnsToken, verifyClient } from "./data/site-verify.js";
+import { getDomain, updateDomain } from "./data/domains.js";
 
 function ask(question: string, hidden = false): Promise<string> {
   let muted = false;
@@ -142,8 +147,34 @@ async function main() {
         for (const c of s.perClient) console.log(`  ${c.clientId}: $${c.spent.toFixed(2)}`);
         return;
       }
+      case "google-verify": {
+        const domain = cleanDomain(args[0] ?? "");
+        const clientId = args[1] ?? null;
+        const key = loadServiceAccount(cfg.data.googleKeyFile ?? undefined);
+        if (!key) { console.log("The Google key is not installed yet. Run: bash /opt/seo/seo-machine/deploy/install.sh --google /root/<key>.json"); process.exitCode = 1; return; }
+        if (clientId && !(await getDomain(sys, cfg, clientId))) { console.log(`No client "${clientId}" with a domain.`); process.exitCode = 1; return; }
+        const g = verifyClient(key, { tokenUri: cfg.data.googleTokenUri, apiBase: cfg.data.googleBases ? { webmasters: cfg.data.googleBases.webmasters, siteverification: process.env.GOOGLE_API_BASE + "/siteVerification/v1" } : undefined });
+        const token = await getDnsToken(g, domain);
+        console.log(`\nAdd this DNS record for ${domain} (in Netlify: Domains > ${domain} > DNS records > Add new record):\n`);
+        console.log(`  Record type:  TXT\n  Name:         @\n  Value:        ${token}\n  TTL:          3600 (the default)\n`);
+        console.log("Leave any existing TXT records in place. This value is not a secret.");
+        await ask("\nPress Enter here once the record is saved... ");
+        let r = await confirmDomain(g, domain);
+        for (let i = 0; !r.verified && i < 20; i++) {
+          console.log(`  Not visible to Google yet (${r.message.slice(0, 120)}). Trying again in 30 seconds (${i + 1} of 20; Ctrl-C to stop, then run this command again later)...`);
+          await new Promise((res) => setTimeout(res, 30_000));
+          r = await confirmDomain(g, domain);
+        }
+        if (!r.verified) { console.log("\nGoogle still can't see the record. DNS can take up to an hour. Run the same command again later; the record value stays the same."); process.exitCode = 1; return; }
+        await audit(sys, { actorType: "system", action: "google.domain.verified", clientId, target: domain, outputs: { property: r.property, permissionLevel: r.permissionLevel, serviceAccount: g.email } });
+        console.log(`\nDone: ${g.email} is now ${r.message} of ${r.property}.`);
+        if (clientId) { await updateDomain(sys, clientId, { gscProperty: r.property }); console.log(`The Search Console property for "${clientId}" is set to ${r.property}.`); }
+        else console.log(`On the Data page, enter the Search Console property as: ${r.property}`);
+        console.log("Keep the TXT record in DNS: removing it removes this access.");
+        return;
+      }
       default:
-        console.log("commands: create-owner, reset-2fa, set-password, users, credential-set, credential-list, rotate-master-key, alert-test, budget");
+        console.log("commands: create-owner, reset-2fa, set-password, users, credential-set, credential-list, rotate-master-key, alert-test, budget, google-verify");
         if (cmd) process.exitCode = 1;
     }
   } finally { await raw.end(); }

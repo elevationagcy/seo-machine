@@ -327,3 +327,17 @@ The owner ran `calibrate.js --explain` (17 Dec 2026). D-043 guessed that the new
 **What still stands from D-043.** The cap shaped v2's own history (18 of 48 rounds); the claim lists mix real problems with general facts; and the criterion scores cluster near 6. Those are the reasons for v3, and they don't depend on the refuted guess.
 
 **Expectation for the v3 measurement.** These 12 texts contain real unsupported statements, so v3 should also score their accuracy low. The test of v3 is whether scores respond to fixes and whether repeat reviews agree, not whether the first numbers are higher. `docs/SCORING-V3.md` section 1 is corrected.
+
+### D-047 Service account verifies domain ownership itself when "Add user" fails
+**Trigger.** The owner reported (28 Dec 2026) that Search Console refuses the service-account email with "email not found". This is a reported Google-side problem with newer service accounts (`discuss.google.dev/t/problem-with-new-service-accounts/362176`), not a setup error.
+
+**Decision.** A one-off command, `cli.js google-verify <domain> [client-id]`:
+- gets a DNS TXT token from the Site Verification API and prints the record to add;
+- once the owner has added it, asks Google to verify, adds the `sc-domain:` property to the service account's Search Console (`sites.add`), confirms `siteOwner`, and sets the client's Search Console property;
+- writes an audit entry.
+
+**Scopes.** Only this command signs in with `siteverification` and `webmasters` (read/write). The running server keeps its two read-only scopes (D-032), and a test asserts that.
+
+**Trade-off.** The service account becomes a verified owner of the domain property, more than the Full user planned in D-032. Removing the TXT record removes it. It is used per domain only when the Add-user screen fails.
+
+**Unknown.** If the owner's existing property is a URL-prefix one, how much history Google shows in the new Domain property is not documented; the first sync will show it.

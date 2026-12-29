@@ -36,7 +36,11 @@ export function loadServiceAccount(path: string | undefined): ServiceAccountKey 
 
 const b64url = (b: Buffer | string) => Buffer.from(b).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
 
-export interface GoogleDeps { key: ServiceAccountKey; fetchImpl?: typeof fetch; tokenUri?: string; apiBase?: { searchconsole?: string; webmasters?: string; analyticsdata?: string } }
+export interface GoogleDeps {
+  key: ServiceAccountKey; fetchImpl?: typeof fetch; tokenUri?: string; apiBase?: { searchconsole?: string; webmasters?: string; analyticsdata?: string; siteverification?: string };
+  /** Defaults to the two read-only scopes. Only the one-off ownership command (site-verify.ts) asks for more. */
+  scopes?: string[];
+}
 
 export class GoogleClient {
   private token: { value: string; exp: number } | null = null;
@@ -50,7 +54,7 @@ export class GoogleClient {
     const now = Math.floor(Date.now() / 1000);
     if (this.token && this.token.exp - 120 > now) return this.token.value;
     const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
-    const claims = b64url(JSON.stringify({ iss: this.d.key.client_email, scope: SCOPES.join(" "), aud: this.tokenUri, iat: now, exp: now + 3600 }));
+    const claims = b64url(JSON.stringify({ iss: this.d.key.client_email, scope: (this.d.scopes ?? SCOPES).join(" "), aud: this.tokenUri, iat: now, exp: now + 3600 }));
     const signer = createSign("RSA-SHA256"); signer.update(`${header}.${claims}`);
     const jwt = `${header}.${claims}.${b64url(signer.sign(this.d.key.private_key))}`;
     const r = await this.f(this.tokenUri, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: jwt }).toString() });
@@ -81,11 +85,20 @@ export class GoogleClient {
     }
   }
 
+  /** One plain call with any method, no retries (used by the one-off ownership command). Returns {} for an empty body. */
+  async call(method: "GET" | "POST" | "PUT", url: string, body?: unknown): Promise<any> {
+    const r = await this.f(url, { method, headers: { authorization: `Bearer ${await this.accessToken()}`, ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
+    const text = await r.text(); let j: any = {}; try { j = text ? JSON.parse(text) : {}; } catch { /* not JSON */ }
+    if (r.ok) return j;
+    throw new GoogleError(`Google API error ${r.status}: ${j?.error?.message ?? (text.slice(0, 200) || "no detail")}`, r.status, j?.error?.status || String(r.status), r.status === 429 || r.status >= 500);
+  }
+
   get bases() {
     return {
       webmasters: this.d.apiBase?.webmasters ?? "https://www.googleapis.com/webmasters/v3",
       searchconsole: this.d.apiBase?.searchconsole ?? "https://searchconsole.googleapis.com/v1",
       analyticsdata: this.d.apiBase?.analyticsdata ?? "https://analyticsdata.googleapis.com/v1beta",
+      siteverification: this.d.apiBase?.siteverification ?? "https://www.googleapis.com/siteVerification/v1",
     };
   }
 }

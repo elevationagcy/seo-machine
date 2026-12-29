@@ -338,6 +338,22 @@ Without it, the weekly speed checks share Google's public limit and can fail.
    - The property picker shows just `monetizebrands.com` (a **Domain** property): enter `sc-domain:monetizebrands.com`
    - It shows `https://monetizebrands.com/` (a **URL-prefix** property): enter `https://monetizebrands.com/`, exactly, with the slash at the end.
 
+#### If Search Console says "Failed to add user: email not found"
+This is a Google-side problem with newer service accounts, not something you did wrong. Instead of adding the email as a user, let the service account prove it owns the domain:
+
+1. In Google Cloud (project `seo-machine`): menu > **APIs & Services** > **Library**, search **Google Site Verification API**, click **Enable**.
+2. In Terminal on your Mac:
+
+   ```bash
+   ssh -t root@186.242.209.46 'cd /opt/seo/seo-machine && docker compose --env-file /opt/seo/secrets.env exec api node apps/server/dist/cli.js google-verify monetizebrands.com monetize-brands'
+   ```
+
+3. It prints a TXT record. Add it in Netlify: **Domains** > `monetizebrands.com` > **DNS records** > **Add new record**. Type **TXT**, Name **@**, Value exactly as printed (it starts with `google-site-verification=`). Save. Leave your other TXT records alone.
+4. Back in Terminal, press Enter. It checks every 30 seconds until Google sees the record (usually a few minutes, up to an hour), then sets the Search Console property to `sc-domain:monetizebrands.com` for you.
+5. Keep the TXT record. Removing it removes the access.
+
+This makes the service account a verified **owner** of the domain property, which is a higher permission than the Full user it would otherwise be. The machine still only reads.
+
 ### 4. Google Analytics (GA4): share the property and mark key events
 1. Go to https://analytics.google.com and pick the monetizebrands.com property.
 2. **Admin** (gear icon, bottom left) > under Property, **Property access management** > the blue **+** (top right) > **Add users**.
