@@ -32,7 +32,7 @@ import { checkBudget, withBudget } from "./budgets.js";
 import { Alerter } from "./alerts.js";
 import { reviewKit, failedRecord, toReviewRecord, type ScoringWorld } from "./calibration/records.js";
 import { buildReport, chunkText, v2Baseline, type ReviewResult } from "./calibration/stats.js";
-import { findLatestRun, formatExplain, loadCallsRun, loadRecordedRun } from "./calibration/explain.js";
+import { findLatestRun, formatExplain, loadCallsRun, loadRecordedRun, rescoreRecordedRun } from "./calibration/explain.js";
 
 /** Per-review estimates shown before spending. v2: measured 17 Dec 2026, $0.74 for 12 reviews (D-031). v3: the spec's estimate (longer output). */
 export const EST_PER_REVIEW: Record<ScoringMethod, number> = { v2: 0.065, v3: 0.07 };
@@ -111,6 +111,7 @@ export async function runCalibrate(argv: string[], deps: CalibrateDeps = {}): Pr
       const r = latest.kind === "record"
         ? await loadRecordedRun(sys, args.clientId, latest.runId, world.assets)
         : await loadCallsRun(db, args.clientId, latest.from, latest.to, world.scored, kitFor);
+      if (latest.kind === "record") await rescoreRecordedRun(db, r, world.assets, kitFor);
       if (latest.kind === "calls" && !latest.fromAudit) r.notes.unshift(`No calibration.run entry found; used calibrate's reviewer calls from the 6 hours up to the last one.`);
       out(formatExplain(r, kitFor(r.scoring).criteria, args.clientId));
       return { code: 0 };

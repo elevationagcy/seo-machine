@@ -38,7 +38,7 @@ const ScoringV3 = (() => {
     chk("g6", 1, false, "All fields complete and clean: no broken Markdown, links, or leftover notes to self."),
     chk("a1", 1, false, "Every client result carries its period and basis as the profile gives them."),
     chk("a2", 1, false, "No guarantees or absolute promises. Uncertain things are hedged."),
-    chk("a3", 1, false, "Every fact the page needs but the profile lacks is an [ADD: what is needed] placeholder, specific enough for the owner to fill. Nothing is guessed or worked around."),
+    chk("a3", 1, false, "Every [ADD: ...] placeholder says exactly what is needed, specifically enough for the owner to fill it. Judge the placeholders only: statements that should have been placeholders are listed under claims, not failed here. A page with no placeholders passes."),
     chk("a4", 1, false, "Business name, people, address, phone, prices and service area match the profile exactly wherever they appear (including schema)."),
     chk("h1", 2, false, "No AI tells: em dashes, contrast constructions (\"it's not X, it's Y\", \"don't X, do Y\"), banned words and phrases from the brief, stacked triplets."),
     chk("h2", 2, true, "Swap test: no paragraph could sit unchanged on a competitor's site. Fail names the worst paragraph."),
@@ -156,7 +156,9 @@ const ScoringV3 = (() => {
   }
   /** The claims ledger on accuracy: −1.0 per unsupported (at most −4); fabricated caps at 5 − 0.5 × (F − 1); floor 2 with F ≥ 1, else 0. */
   function accuracyFromLedger(base, F, U) {
-    let a = base - Math.min(4, 1.0 * U);
+    // v3.1 (D-048): 0.5 per unsupported claim, at most 3. The first rule (1.0 each, at most 4) stacked with
+    // failed accuracy checks and the accuracy + 1 cap and put pages with no fabricated fact at about 1 out of 10.
+    let a = base - Math.min(3, 0.5 * U);
     if (F >= 1) a = Math.min(a, 5 - 0.5 * (F - 1));
     a = F >= 1 ? Math.max(2, a) : Math.max(0, a);
     return round1(a);
@@ -329,6 +331,8 @@ const ScoringV3 = (() => {
       "- \"fabricated\": a specific hard fact. A number, name, date, year, price, credential, licence, award, review, client, or a result; also a real figure attached to the wrong channel, client, period or basis. Examples: a row labelled \"Meta\" carrying a spend figure the profile gives as total spend; \"clients include ADU builders\" when the profile lists that as a target niche.",
       "- \"unsupported\": a specific statement about how the business operates (scope, process, policy, team, terms) that the profile neither states nor directly implies. Examples: \"team members sit in the same room\"; \"landing pages are included as standard\"; \"fees are set by scope\".",
       "- Not a claim, do not list: general statements about the industry or how marketing works; opinions and advice; call-to-action wording; a faithful paraphrase or summary of a profile fact; a reasonable everyday implication of a stated fact (the profile says \"in-house team of eight\", the page says \"our in-house team\"). If such a sentence is weak, it belongs under the human checks.",
+      "- Also not claims: a suggested photo, image or screenshot (if it may not exist, say so in missingFacts); a difference of emphasis from the profile's wording, such as \"usually\" for \"often\" (if it overstates, fail check a2); another way of naming the service area the profile states.",
+      "- The test for a claim: a customer could rely on the statement, and it could be untrue of this business. If either part fails, it is not a claim.",
       "- [ADD: ...] placeholders are never claims. List what each needs in missingFacts.",
       "- For each claim, quote is the exact claim text copied character for character from one place in the draft (the shortest span that carries the claim, at most 200 characters; never paraphrase or join separate passages, because code checks that the quote is in the draft), why says what the profile does or does not say, and fix is the replacement text or the [ADD: ...] placeholder to use.",
       "",
@@ -417,6 +421,21 @@ const ScoringV3 = (() => {
     const before = rv.scores.accuracy;
     const after = accuracyFromLedger(before, F, U);
     const scored = v2.scoreVersion({ asset: v.asset, review: Object.assign({}, rv, { scores: Object.assign({}, rv.scores, { accuracy: after }) }) }, env);
+    // v3.1 (D-048): "overall capped at accuracy + 1" is for fabricated facts. With none, unsupported
+    // claims are enforced by the open-claims gate (no "passed", keep revising), and the overall is
+    // the mean of the criteria, held to accuracy + 3 at most, so the number still tells pages apart.
+    const CAP = "overall capped at accuracy + 1 (accuracy below 8)";
+    if (F === 0 && scored.caps.indexOf(CAP) >= 0) {
+      const used = (env.criteria || Object.keys(scored.scores)).filter((c) => typeof scored.scores[c] === "number" && isFinite(scored.scores[c]));
+      let overall = used.reduce((t, c) => t + scored.scores[c], 0) / Math.max(1, used.length);
+      scored.caps = scored.caps.filter((c) => c !== CAP);
+      const FACTS = "overall capped at 8 (fewer than 3 client facts)";
+      // A softer cap keeps a very low accuracy visible in the overall without the old cliff.
+      const SOFT = "overall capped at accuracy + 3 (no fabricated fact, accuracy below 7)";
+      if (scored.scores.accuracy < 7 && overall > scored.scores.accuracy + 3) { overall = scored.scores.accuracy + 3; scored.caps.push(SOFT); }
+      if ((rv.clientFactsUsed || []).length < 3 && overall > 8) { overall = 8; if (scored.caps.indexOf(FACTS) < 0) scored.caps.push(FACTS); }
+      scored.overall = round1(overall);
+    }
     scored.rawScores = rv.scores; // check-derived, before the ledger and the caps
     scored.scoring = "v3";
     scored.claims = claims;

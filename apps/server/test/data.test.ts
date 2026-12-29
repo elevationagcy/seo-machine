@@ -389,6 +389,42 @@ describe("Data page", () => {
   });
 });
 
+describe("tracked keywords", () => {
+  it("owner stops irrelevant keywords; they stay stopped through the daily refresh; editors can't change them", async () => {
+    const cfg = cfgWith();
+    const c = dataClients(cfg, { allowPrivateForTests: true }); (c.fetcher as any).opts.minIntervalMs = 0;
+    const app = await buildApp({ cfg, pool: appRaw, redis, webDist: null, mk: testMk(), data: c });
+    const owner = await makeUser(appRaw, "owner"); const editor = await makeUser(appRaw, "editor", { clients: ["alpha"] });
+    const http = (token: string) => { const a = as(app, token); return { get: (url: string) => a.inject({ method: "GET", url }), post: (url: string, payload: any) => a.inject({ method: "POST", url, payload }) }; };
+    const o = http(owner.token), e = http(editor.token);
+    const d = await setUp("alpha");
+    await syncGsc(d, "alpha", { days: 30 });
+    expect((await postRankChecks(d, "alpha")).posted).toBe(3);
+    let page = (await o.get("/data?client=alpha")).body;
+    expect(page).toContain("Tracked keywords");
+    expect(page).toContain('value="instagram ads agency"');
+    expect((await e.post("/data/alpha/keywords", { action: "stop", kw: "instagram ads agency" })).statusCode).toBe(403);
+    expect((await e.post("/data/beta/keywords", { action: "stop", kw: "x" })).statusCode).toBe(404);
+    const r = await o.post("/data/alpha/keywords", { action: "stop", kw: ["instagram ads agency", "Not In The List"] });
+    expect(decodeURIComponent(String(r.headers.location))).toContain("Stopped tracking 1 keyword.");
+    expect((await admin.query("SELECT active FROM rank_keywords WHERE client_id = 'alpha' AND keyword = 'instagram ads agency'")).rows[0].active).toBe(false);
+    // the next day's refresh (same Search Console queries) does not bring it back, and it isn't checked
+    const tomorrow = { ...d, now: () => new Date(Date.now() + 86400_000) };
+    const p2 = await postRankChecks(tomorrow, "alpha");
+    expect(p2.posted).toBe(2);
+    expect((await admin.query("SELECT active FROM rank_keywords WHERE client_id = 'alpha' AND keyword = 'instagram ads agency'")).rows[0].active).toBe(false);
+    page = (await o.get("/data?client=alpha")).body;
+    expect(page).toContain("Stopped (1)");
+    // add and resume
+    await o.post("/data/alpha/keywords", { action: "add", add: "Marketing Agency Glendale\ninstagram ads agency" });
+    const rows = (await admin.query("SELECT keyword, source, active FROM rank_keywords WHERE client_id = 'alpha' ORDER BY keyword")).rows;
+    expect(rows.find((x) => x.keyword === "marketing agency glendale")).toMatchObject({ source: "target", active: true });
+    expect(rows.find((x) => x.keyword === "instagram ads agency")).toMatchObject({ source: "gsc", active: true });
+    expect((await admin.query("SELECT count(*)::int AS n FROM audit_log WHERE action LIKE 'data.keywords.%'")).rows[0].n).toBe(2);
+    await app.close();
+  });
+});
+
 describe("scheduler", () => {
   it("the daily data task skips dormant clients and records every connector", async () => {
     const cfg = cfgWith();

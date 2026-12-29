@@ -41,6 +41,8 @@ export interface ReviewResult {
   openClaims?: number | null;
   costUsd?: number;
   callIds?: number[];
+  /** --explain only: the same stored reply scored again with the scoring rules installed now (free). */
+  rescored?: { overall: number; scores: Record<string, number>; caps: string[] } | { error: string };
 }
 
 /** What each asset's own v2 history says. */

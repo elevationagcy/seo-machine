@@ -89,7 +89,7 @@ Weights are 1 unless shown. ★ marks graded checks where a pass must quote the 
 **Accuracy** (the claims ledger in section 5 is applied on top)
 - `a1` Every client result carries its period and basis as the profile gives them.
 - `a2` No guarantees or absolute promises. Uncertain things are hedged.
-- `a3` Every fact the page needs but the profile lacks is an `[ADD: what is needed]` placeholder, specific enough for the owner to fill. Nothing is guessed or worked around.
+- `a3` Every `[ADD: ...]` placeholder says exactly what is needed, specifically enough for the owner to fill it. (Statements that should have been placeholders are claims, not a failure of this check.)
 - `a4` Business name, people, address, phone, prices and service area match the profile exactly wherever they appear (including schema).
 
 **Sounds human**
@@ -136,12 +136,18 @@ A missing check id, or a grade that isn't one of the four words, counts as **fai
 **Claims ledger.** Each claim's `quote` is looked up in the draft (all fields joined; compare case-insensitively with whitespace collapsed and straight/curly quotes treated the same; a quote of at least 12 characters also matches if the draft contains it after trimming a leading or trailing ellipsis). Claims whose quote isn't in the draft are **unverified**: they are kept and shown to the reviser, but don't change the score. With `F` verified fabricated claims and `U` verified unsupported claims:
 
 ```
-accuracy = checkScore(a1..a4) − otherPenalty − min(4, 1.0 × U)
+accuracy = checkScore(a1..a4) − otherPenalty − min(3, 0.5 × U)        (v3.1; first version: min(4, 1.0 × U))
 if F ≥ 1: accuracy = min(accuracy, 5 − 0.5 × (F − 1))
 accuracy = max(2, accuracy) when F ≥ 1, else max(0, accuracy)
 ```
 
-Then v2's existing rules apply unchanged (`scoreVersion`): the two lint caps, the overall as the plain mean of the criteria used, "overall capped at accuracy + 1 when accuracy is below 8", and the fewer-than-3-client-facts cap.
+**v3.1 correction (28 Dec 2026, D-048).** The owner's first v3 run (5 reviews) averaged 1.22 overall with accuracy 0.22, with no fabricated claim and about 7 unsupported claims per review. Three rules had stacked: 1.0 per unsupported claim up to 4; check `a3` failing for the same statements the ledger already counted; and v2's "overall capped at accuracy + 1". Changes:
+- 0.5 per unsupported claim, at most 3.
+- `a3` now judges only the placeholders that exist; statements that should have been placeholders are counted once, in the ledger.
+- "Overall capped at accuracy + 1" applies only when there is a fabricated fact. With none, the overall is the mean of the criteria, held to accuracy + 3 when accuracy is below 7. Unsupported claims are enforced by the open-claims gate, which is unchanged: no "passed" and keep revising.
+- The claim rules gained a two-part test (a customer could rely on it, and it could be untrue of this business) and three more "not a claim" cases: suggested images, differences of emphasis, and other names for the stated service area.
+
+Then v2's existing rules apply (`scoreVersion`): the two lint caps, the overall as the plain mean of the criteria used, the accuracy cap as corrected above, and the fewer-than-3-client-facts cap.
 
 **Open claims gate.** `openClaims = F + U` (verified only) is stored on the scored version. In v3:
 - the round loop keeps revising while `openClaims > 0` and rounds remain, even if the overall has reached the target;

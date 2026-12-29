@@ -75,6 +75,30 @@ export async function loadRecordedRun(sys: pg.Pool, clientId: string, runId: str
   return { source: "record", at: run ? new Date(run.at).toISOString() : entries.length ? new Date(entries[entries.length - 1].at).toISOString() : null, runId, scoring, rows, notes };
 }
 
+/**
+ * Scores each recorded review's stored reply again with the kernel installed now. Free: it reads
+ * llm_payloads only. It shows what a change to the scoring rules does to reviews already paid for.
+ * The reply was written under the prompt of its day, so this shows the effect of the maths, not of
+ * any change to the reviewer's instructions.
+ */
+export async function rescoreRecordedRun(db: pg.Pool, run: ExplainRun, assets: any[], kitFor: (scoring: Scoring) => ReviewKit): Promise<void> {
+  const byId = new Map(assets.map((a) => [a.id, a]));
+  for (const row of run.rows) for (const v of row.reviews) {
+    if (!v.ok) continue;
+    const id = (v.callIds ?? []).slice(-1)[0];
+    const a = byId.get(row.assetId);
+    try {
+      if (!id || !a?.final) throw new Error("no stored reply for this review");
+      const p = (await db.query("SELECT output FROM llm_payloads WHERE call_id = $1", [id])).rows[0];
+      const parsed: any = parseStoredOutput(p?.output ?? null);
+      const kit = kitFor(v.scoring);
+      if (!parsed || kit.validate(parsed)) throw new Error("the stored reply is no longer available or can't be read");
+      const { scored } = kit.score(a, parsed);
+      v.rescored = { overall: scored.overall, scores: scored.scores, caps: scored.caps ?? [] };
+    } catch (e: any) { v.rescored = { error: String(e?.message ?? e).slice(0, 140) }; }
+  }
+}
+
 /** Rows from a run that stored only its model calls: link each call to its asset and re-score its stored reply. */
 export async function loadCallsRun(db: pg.Pool, clientId: string, from: Date, to: Date, scored: any[], kitFor: (scoring: Scoring) => ReviewKit): Promise<ExplainRun> {
   const r = await db.query(
@@ -139,6 +163,15 @@ export function formatExplain(run: ExplainRun, criteria: string[], clientId: str
       if (!v.ok) { L.push(`- New${tag}: failed (${v.error ?? "unknown error"})`); continue; }
       L.push(`- New overall${tag}: ${fmt(v.overall!, 1)}  ·  ${criteria.map((c) => `${c} ${v.scores?.[c] ?? "n/a"}`).join(", ")}`);
       L.push(`  Capped at accuracy + 1: ${v.accuracyCap ?? (v.caps ?? []).some(isAccuracyCap) ? "yes" : "no"}${(v.caps ?? []).filter((c) => !isAccuracyCap(c)).length ? "; other caps: " + (v.caps ?? []).filter((c) => !isAccuracyCap(c)).join("; ") : ""}${v.scoring === "v3" && typeof v.openClaims === "number" ? `; open claims: ${v.openClaims}` : ""}`);
+      if (v.rescored) L.push("error" in v.rescored
+        ? `  With today's scoring rules: not available (${v.rescored.error})`
+        : `  With today's scoring rules: overall ${fmt(v.rescored.overall, 1)}  ·  ${criteria.map((c) => `${c} ${(v.rescored as any).scores?.[c] ?? "n/a"}`).join(", ")}${v.rescored.caps.length ? "  ·  caps: " + v.rescored.caps.join("; ") : ""}`);
+      if (v.scoring === "v3") {
+        const cl = v.claims ?? [];
+        L.push(`  Claims: ${cl.filter((c: any) => c.class === "fabricated" && c.verified).length} fabricated, ${cl.filter((c: any) => c.class !== "fabricated" && c.verified).length} unsupported, ${cl.filter((c: any) => !c.verified).length} unverified`);
+        const fc = v.failedChecks ?? [];
+        if (fc.length) L.push(`  Checks not passed (${fc.length}): ${fc.map((c: any) => `${c.id} ${c.grade}`).join(", ")}`);
+      }
       const inv = v.invented ?? [];
       if (!inv.length) L.push("  Invented claims listed: none");
       else { L.push(`  Invented claims listed (${inv.length}):`); inv.forEach((c, k) => L.push(`    ${k + 1}. ${trim(String(c))}`)); }
@@ -172,6 +205,8 @@ export function formatExplain(run: ExplainRun, criteria: string[], clientId: str
       : `${head}, so the cap accounts for ${fmt(explained)} of the ${fmt(gap)}-point gap to the legacy kept mean (${fmt(keptMean)}); the rest comes from the criterion scores.`;
   }
   L.push(`Conclusion: ${conclusion}`);
+  const re = reviews.filter((r) => r.rescored && !("error" in r.rescored));
+  if (re.length) L.push("", `With today's scoring rules, the same ${re.length} stored review${re.length === 1 ? "" : "s"} average ${fmt(mean(re.map((r) => (r.rescored as any).overall)))} overall and ${fmt(mean(re.map((r) => (r.rescored as any).scores?.accuracy).filter((x) => typeof x === "number")))} for accuracy (recorded at the time: ${fmt(mean(re.map((r) => r.overall!)))} overall). No AI calls were made for this.`);
   if (run.notes.length) { L.push("", "Notes:"); for (const n of run.notes) L.push(`- ${n}`); }
   return L.join("\n");
 }

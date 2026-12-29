@@ -341,3 +341,22 @@ The owner ran `calibrate.js --explain` (17 Dec 2026). D-043 guessed that the new
 **Trade-off.** The service account becomes a verified owner of the domain property, more than the Full user planned in D-032. Removing the TXT record removes it. It is used per domain only when the Add-user screen fails.
 
 **Unknown.** If the owner's existing property is a URL-prefix one, how much history Google shows in the new Domain property is not documented; the first sync will show it.
+
+### D-048 Scoring v3.1: the first v3 maths was too harsh
+**Trigger.** The owner's first v3 measurement stopped at 5 of 24 reviews (OpenRouter credit ran out): mean overall 1.22, accuracy 0.22, 0 fabricated and 37 unsupported claims, every review at the accuracy cap.
+
+**Cause.** A design error in D-043's formula, not the pages and not the profile edit made the same day. Accuracy lost 1.0 per unsupported claim (up to 4), on top of accuracy checks failing for the same statements, and v2's "overall = accuracy + 1" cap then set the whole page to about 1. A page with no fabricated fact scored far below the 6.0 that v2 gave a page with one.
+
+**Decision.** `docs/SCORING-V3.md` section 5, "v3.1 correction":
+- 0.5 per unsupported claim, at most 3.
+- Check a3 judges placeholders only, so a statement is counted once.
+- The accuracy + 1 cap applies only with a fabricated fact; otherwise the overall is the mean, held to accuracy + 3 when accuracy is below 7.
+- The open-claims gate is unchanged, so guardrail 1 keeps its force: a page with any open claim can't pass.
+- The claim rules gained a materiality test and three more "not a claim" cases.
+
+**Checking it for free.** `calibrate.js --explain` now scores the saved replies again with the installed rules and prints both results, with each review's claims and failed checks. The owner runs this before paying for another run.
+
+**Still unknown.** Whether about 7 unsupported claims per page is the reviewer over-listing or the pages. The explain output decides that; the weights may change again after it.
+
+### D-049 Tracked keywords can be stopped
+The provisional rank list comes from the top 50 Search Console queries, which include unrelated searches (the owner's example: "monetize forward llc"). The Data page gains a "Tracked keywords" panel: the owner ticks keywords and stops them, resumes them, or adds his own. A stopped keyword stays in the table as inactive, so the daily refresh can't re-add it; it is no longer checked or shown in the Ranks view. Changes are audited.

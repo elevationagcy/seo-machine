@@ -103,6 +103,7 @@ export function registerDataRoutes(app: FastifyInstance, d: DataRouteDeps) {
       <p class="small muted">A provisional baseline now; the final one is taken right before this domain's first publish.</p></div>`);
     out.push(await factsPanel(req, c.id));
 
+    out.push(await keywordsHtml(q, c.id, base, isOwner));
     out.push(await viewsHtml(q, c.id, dom.domain));
 
     const budgets = await getBudgets(d.sys);
@@ -213,6 +214,36 @@ export function registerDataRoutes(app: FastifyInstance, d: DataRouteDeps) {
     return { status: "collecting", missing: [] as string[] };
   }
 
+  /** Tracked rank keywords: stop, resume or add. A stopped keyword stays in the list, so the daily refresh from Search Console can't add it back. */
+  app.post<{ Params: { client: string }; Body: Record<string, string | string[]> }>("/data/:client/keywords", async (req, reply) => {
+    const c = await visible(req, req.params.client);
+    if (!c) return reply.code(404).send("Not found");
+    if (role(req) !== "owner") return reply.code(403).send("Only the owner can change tracked keywords");
+    const b = req.body ?? {};
+    const back = (q: string) => reply.redirect(`/data?client=${encodeURIComponent(c.id)}&${q}#keywords`);
+    const norm = (k: unknown) => String(k ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+    const picked = (Array.isArray(b.kw) ? b.kw : b.kw ? [b.kw] : []).map(norm).filter((k) => k && k.length <= 200).slice(0, 500);
+    const action = String(b.action ?? "");
+    if (action === "stop" || action === "resume") {
+      if (!picked.length) return back("err=" + encodeURIComponent("Tick at least one keyword first."));
+      const r = await req.db.query("UPDATE rank_keywords SET active = $3 WHERE client_id = $1 AND keyword = ANY($2::text[]) AND active <> $3", [c.id, picked, action === "resume"]);
+      await audit(d.sys, { ...d.who(req), action: `data.keywords.${action}`, clientId: c.id, inputs: { keywords: picked.slice(0, 50), count: picked.length }, outputs: { changed: r.rowCount } });
+      return back("ok=" + encodeURIComponent(action === "stop" ? `Stopped tracking ${r.rowCount} keyword${r.rowCount === 1 ? "" : "s"}. They stay listed as stopped, so they won't come back.` : `Tracking ${r.rowCount} keyword${r.rowCount === 1 ? "" : "s"} again.`));
+    }
+    if (action === "add") {
+      const lines = String(b.add ?? "").split(/[\r\n,]+/).map(norm).filter((k) => k && k.length <= 200).slice(0, 100);
+      if (!lines.length) return back("err=" + encodeURIComponent("Type at least one keyword."));
+      let added = 0;
+      for (const k of lines) {
+        const r = await req.db.query("INSERT INTO rank_keywords (client_id, keyword, source) VALUES ($1, $2, 'target') ON CONFLICT (client_id, keyword) DO UPDATE SET active = true WHERE NOT rank_keywords.active", [c.id, k]);
+        added += r.rowCount ?? 0;
+      }
+      await audit(d.sys, { ...d.who(req), action: "data.keywords.add", clientId: c.id, inputs: { keywords: lines.slice(0, 50) }, outputs: { added } });
+      return back("ok=" + encodeURIComponent(`Added ${added} keyword${added === 1 ? "" : "s"}. They are checked from the next daily run.`));
+    }
+    return reply.code(400).send("Unknown action");
+  });
+
   /* ---- JSON for later UI work ---- */
   app.get<{ Params: { client: string } }>("/api/data/:client/profile-gaps", async (req, reply) => {
     const c = await visible(req, req.params.client);
@@ -258,6 +289,23 @@ export function factsHtml(g: ProfileGaps, clientId: string): string {
     <p class="small muted">"Asked for" counts each placeholder wording on a page and each fact the reviewer listed for the version that was kept. Asks are grouped when they name the same fact; when unsure they stay separate.</p></div>`;
 }
 
+async function keywordsHtml(q: pg.Pool, clientId: string, base: string, isOwner: boolean): Promise<string> {
+  const rows = (await q.query(
+    `SELECT k.keyword, k.source, k.active,
+            (SELECT r.rank_group FROM rank_checks r WHERE r.client_id = k.client_id AND r.keyword = k.keyword ORDER BY r.checked_at DESC LIMIT 1) AS rank
+       FROM rank_keywords k WHERE k.client_id = $1 ORDER BY k.active DESC, k.source, k.keyword LIMIT 500`, [clientId])).rows;
+  const SRC: Record<string, string> = { gsc: "Search Console", profile: "Your keywords", target: "Added here" };
+  const active = rows.filter((r) => r.active), stopped = rows.filter((r) => !r.active);
+  const table = (list: any[], action: "stop" | "resume", button: string) => !list.length ? "" : `<form method="post" action="${base}/keywords"><input type="hidden" name="action" value="${action}">
+    <table><tr><th></th><th>Keyword</th><th>From</th><th>Last rank</th></tr>${list.map((r) => `<tr><td>${isOwner ? `<input type="checkbox" name="kw" value="${esc(r.keyword)}">` : ""}</td><td>${esc(r.keyword)}</td><td class="small">${esc(SRC[r.source] ?? r.source)}</td><td>${r.rank ?? "—"}</td></tr>`).join("")}</table>
+    ${isOwner ? `<button class="secondary">${button}</button>` : ""}</form>`;
+  return `<div class="panel" id="keywords"><h2>Tracked keywords</h2>
+    <p class="small muted">${active.length} tracked, about $${(active.length * 0.006 * 30.4).toFixed(2)} a month at one check a day. The list starts from your top Search Console searches plus your own keywords. Tick the ones that have nothing to do with the business and stop them; a stopped keyword is kept in the list below so the daily refresh can't add it back.</p>
+    ${active.length ? table(active, "stop", "Stop tracking ticked") : `<p class="muted">No keywords tracked yet. They appear after the first Search Console sync.</p>`}
+    ${stopped.length ? `<h3 style="margin-top:16px">Stopped (${stopped.length})</h3>${table(stopped, "resume", "Track ticked again")}` : ""}
+    ${isOwner ? `<form method="post" action="${base}/keywords" style="margin-top:16px"><input type="hidden" name="action" value="add"><label>Add keywords (one per line)</label><textarea name="add" rows="3" style="width:100%" placeholder="marketing agency glendale"></textarea><button class="secondary">Add</button></form>` : ""}</div>`;
+}
+
 function summarizeDetail(k: ConnectorKind, x: any): string {
   try {
     if (k === "gsc") return `${x.from} to ${x.to}: ${x.rows} rows. ${x.note ?? ""}`;
@@ -289,7 +337,7 @@ async function viewsHtml(q: pg.Pool, clientId: string, domain: string): Promise<
   const idx = (await q.query(`SELECT count(*) FILTER (WHERE in_sitemap OR source <> 'sitemap')::int AS urls, count(*) FILTER (WHERE verdict = 'PASS')::int AS indexed,
       count(*) FILTER (WHERE last_inspected_at IS NULL AND (in_sitemap OR source <> 'sitemap'))::int AS pending FROM tracked_urls WHERE client_id = $1`, [clientId])).rows[0];
   const notIdx = (await q.query(`SELECT url, coverage_state, last_inspected_at FROM tracked_urls WHERE client_id = $1 AND verdict IS NOT NULL AND verdict <> 'PASS' AND (in_sitemap OR source <> 'sitemap') ORDER BY published_at DESC NULLS LAST, last_inspected_at DESC LIMIT 25`, [clientId])).rows;
-  const ranks = (await q.query(`WITH r AS (SELECT keyword, rank_group, url, in_local_pack, ai_overview, day, row_number() OVER (PARTITION BY keyword ORDER BY checked_at DESC) AS n FROM rank_checks WHERE client_id = $1)
+  const ranks = (await q.query(`WITH r AS (SELECT keyword, rank_group, url, in_local_pack, ai_overview, day, row_number() OVER (PARTITION BY keyword ORDER BY checked_at DESC) AS n FROM rank_checks rc WHERE client_id = $1 AND EXISTS (SELECT 1 FROM rank_keywords k WHERE k.client_id = rc.client_id AND k.keyword = rc.keyword AND k.active))
       SELECT a.keyword, a.rank_group, a.url, a.in_local_pack, a.ai_overview, a.day, b.rank_group AS prev FROM r a LEFT JOIN r b ON b.keyword = a.keyword AND b.n = 2 WHERE a.n = 1 ORDER BY a.rank_group NULLS LAST, a.keyword LIMIT 100`, [clientId])).rows;
   const ke = (await q.query(`SELECT event_name, sum(key_events)::float AS n FROM ga4_daily WHERE client_id = $1 AND event_name <> '(all)' AND date >= to_char(now() - interval '28 days', 'YYYY-MM-DD') GROUP BY 1 ORDER BY 2 DESC`, [clientId])).rows;
   const kePages = (await q.query(`SELECT landing_page, sum(key_events)::float AS n, sum(sessions)::int AS s FROM ga4_daily WHERE client_id = $1 AND event_name = '(all)' AND channel_group = 'Organic Search' AND date >= to_char(now() - interval '28 days', 'YYYY-MM-DD') GROUP BY 1 ORDER BY 2 DESC, 3 DESC LIMIT 15`, [clientId])).rows;

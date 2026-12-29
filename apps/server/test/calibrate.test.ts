@@ -249,6 +249,11 @@ describe("calibration run", () => {
       expect(ex.text).toMatch(/1\. \[fabricated\] .*\(not in the profile\)/);
       expect(ex.text).toContain("[quote not found in the text]");
       expect(ex.text).toContain("open claims: 1");
+      // the stored replies are scored again with the rules installed now, without any AI call
+      expect(ex.text).toMatch(/With today's scoring rules: overall \d/);
+      expect(ex.text).toContain("Claims: 1 fabricated, 0 unsupported, 1 unverified");
+      expect(ex.text).toContain("Checks not passed (2): h1 fail, s4 partial");
+      expect(ex.text).toMatch(/With today's scoring rules, the same \d+ stored reviews? average/);
     }
   }, 120000);
 

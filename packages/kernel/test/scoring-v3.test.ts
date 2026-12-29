@@ -458,24 +458,24 @@ describe("scoring maths (section 5)", () => {
     expect(crit(rawReview({ grades: allFail, other: [{ criterion: "accuracy", severity: "high" }] }), "accuracy")).toBe(0);
   });
 
-  // accuracy = base − min(4, U); F ≥ 1 caps at 5 − 0.5(F − 1); floor 2 with F ≥ 1, else 0
+  // v3.1: accuracy = base − min(3, 0.5 × U); F ≥ 1 caps at 5 − 0.5(F − 1); floor 2 with F ≥ 1, else 0
   const table: Array<[number, number, number[]]> = [
-    // base, F, results for U = 0..5
-    [10, 0, [10, 9, 8, 7, 6, 6]],
-    [10, 1, [5, 5, 5, 5, 5, 5]],
-    [10, 2, [4.5, 4.5, 4.5, 4.5, 4.5, 4.5]],
-    [10, 3, [4, 4, 4, 4, 4, 4]],
-    [6, 0, [6, 5, 4, 3, 2, 2]],
-    [6, 1, [5, 5, 4, 3, 2, 2]],
-    [6, 2, [4.5, 4.5, 4, 3, 2, 2]],
-    [6, 3, [4, 4, 4, 3, 2, 2]],
-    [3, 0, [3, 2, 1, 0, 0, 0]],
-    [3, 1, [3, 2, 2, 2, 2, 2]],
-    [3, 3, [3, 2, 2, 2, 2, 2]],
-    [7.5, 0, [7.5, 6.5, 5.5, 4.5, 3.5, 3.5]],
+    // base, F, results for U = 0..7
+    [10, 0, [10, 9.5, 9, 8.5, 8, 7.5, 7, 7]],
+    [10, 1, [5, 5, 5, 5, 5, 5, 5, 5]],
+    [10, 2, [4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5, 4.5]],
+    [10, 3, [4, 4, 4, 4, 4, 4, 4, 4]],
+    [6, 0, [6, 5.5, 5, 4.5, 4, 3.5, 3, 3]],
+    [6, 1, [5, 5, 5, 4.5, 4, 3.5, 3, 3]],
+    [6, 2, [4.5, 4.5, 4.5, 4.5, 4, 3.5, 3, 3]],
+    [6, 3, [4, 4, 4, 4, 4, 3.5, 3, 3]],
+    [3, 0, [3, 2.5, 2, 1.5, 1, 0.5, 0, 0]],
+    [3, 1, [3, 2.5, 2, 2, 2, 2, 2, 2]],
+    [3, 3, [3, 2.5, 2, 2, 2, 2, 2, 2]],
+    [7.5, 0, [7.5, 7, 6.5, 6, 5.5, 5, 4.5, 4.5]],
   ];
   for (const [base, F, row] of table) {
-    it(`ledger: base ${base}, F=${F}, U=0..5 -> ${row.join(", ")}`, () => {
+    it(`ledger: base ${base}, F=${F}, U=0..7 -> ${row.join(", ")}`, () => {
       expect(row.map((_, U) => S.accuracyFromLedger(base, F, U))).toEqual(row);
     });
   }
@@ -525,17 +525,17 @@ describe("claims: quote verification and the ledger in scoreVersion", () => {
     expect(scored.openClaims).toBe(0);
     expect(scored.caps).toEqual([]);
   });
-  it("one harmless unsupported specific costs exactly 1.0 accuracy (not a drop to 6.0)", () => {
+  it("one harmless unsupported specific costs exactly 0.5 accuracy (not a drop to 6.0)", () => {
     const base = score(K3, strong, rawReview()).scored;
     const { scored, review } = score(K3, strong, rawReview({ claims: [claim("You keep ownership of the ad accounts, creative, funnels and CRM.")] }));
     expect(review.scores.accuracy).toBe(10);
     expect(scored.rawScores.accuracy).toBe(10);
-    expect(scored.scores.accuracy).toBe(9);
-    expect(base.scores.accuracy - scored.scores.accuracy).toBe(1);
-    expect(scored.overall).toBe(9.8);
+    expect(scored.scores.accuracy).toBe(9.5);
+    expect(base.scores.accuracy - scored.scores.accuracy).toBe(0.5);
+    expect(scored.overall).toBe(9.9);
     expect(scored.overall).toBeGreaterThan(8);
     expect(scored.openClaims).toBe(1);
-    expect(scored.ledger).toEqual({ fabricated: 0, unsupported: 1, unverified: 0, accuracyBefore: 10, accuracyAfter: 9 });
+    expect(scored.ledger).toEqual({ fabricated: 0, unsupported: 1, unverified: 0, accuracyBefore: 10, accuracyAfter: 9.5 });
     expect(scored.caps).toEqual([]);
   });
   it("one fabricated number caps accuracy at 5 and the overall at 6.0", () => {
@@ -562,19 +562,32 @@ describe("claims: quote verification and the ledger in scoreVersion", () => {
     expect(scored.scores.accuracy).toBe(5); // min(10 − 2, 5)
     expect(scored.claims.filter((c) => c.duplicate).map((c) => c.quote)).toEqual([q2]);
   });
-  it("U is capped at 4 points", () => {
+  it("U is capped at 3 points", () => {
     const qs = ["One small in-house team", "Work starts with a free 30-minute call", "Owners with a strong reputation", "Most engagements begin with the two or three areas", "You keep ownership of the ad accounts", "Clients rarely need every service at once"];
     const { scored } = score(K3, strong, rawReview({ claims: qs.map((q) => claim(q)) }));
     expect(scored.ledger.unsupported).toBe(6);
-    expect(scored.scores.accuracy).toBe(6);
+    expect(scored.scores.accuracy).toBe(7);
     expect(scored.openClaims).toBe(6);
   });
-  it("then v2's caps apply unchanged: accuracy + 1", () => {
-    const qs = ["One small in-house team", "Work starts with a free 30-minute call", "Owners with a strong reputation", "You keep ownership of the ad accounts"];
-    const { scored } = score(K3, strong, rawReview({ claims: qs.map((q) => claim(q)) }));
-    expect(scored.scores.accuracy).toBe(6);
-    expect(scored.overall).toBe(7); // mean 9.2, capped at 6 + 1
-    expect(scored.caps).toEqual(["overall capped at accuracy + 1 (accuracy below 8)"]);
+  it("accuracy + 1 cap: only with a fabricated fact (v3.1); unsupported claims alone leave the overall as the mean", () => {
+    const qs = ["One small in-house team", "Work starts with a free 30-minute call", "Owners with a strong reputation", "You keep ownership of the ad accounts", "Most engagements begin with the two or three areas", "Clients rarely need every service at once"];
+    const u = score(K3, strong, rawReview({ claims: qs.map((q) => claim(q)) })).scored;
+    expect(u.scores.accuracy).toBe(7); // below 8, but no fabricated fact
+    expect(u.overall).toBe(9.4); // (10 + 7 + 10 + 10 + 10) / 5, not 7 + 1
+    expect(u.caps).toEqual([]);
+    expect(u.openClaims).toBe(6); // the gate, not the score, stops the page passing
+    const f = score(K3, strong, rawReview({ claims: [claim("One small in-house team", "fabricated")] })).scored;
+    expect(f.scores.accuracy).toBe(5);
+    expect(f.overall).toBe(6); // mean 9, capped at 5 + 1
+    expect(f.caps).toEqual(["overall capped at accuracy + 1 (accuracy below 8)"]);
+  });
+  it("the case that motivated v3.1: failed accuracy checks plus seven unsupported claims no longer score about 1", () => {
+    const qs = ["One small in-house team", "Work starts with a free 30-minute call", "Owners with a strong reputation", "You keep ownership of the ad accounts", "Most engagements begin with the two or three areas", "Clients rarely need every service at once", "so nothing falls between vendors"];
+    const { scored } = score(K3, strong, rawReview({ grades: { a1: "fail", a3: "fail" }, claims: qs.map((q) => claim(q)) }));
+    expect(scored.rawScores.accuracy).toBe(5);
+    expect(scored.scores.accuracy).toBe(2); // 5 − 3; under the first rule: 5 − 4 = 1, then overall capped at 2
+    expect(scored.overall).toBe(5); // mean 8.4, held to accuracy + 3
+    expect(scored.caps).toEqual(["overall capped at accuracy + 3 (no fabricated fact, accuracy below 7)"]);
   });
   it("then v2's caps apply unchanged: lint caps (high AI tell, high SEO problem)", () => {
     const { scored } = score(K3, flawed, rawReview());
@@ -649,7 +662,7 @@ describe("issuesText (what the reviser receives)", () => {
     const rp = s.textPrompts.find((p) => p.includes("<review>"))!;
     const review = /<review>\n([\s\S]*?)\n<\/review>/.exec(rp)![1];
     expect(review).toContain("Editor's verdict: Scripted review.");
-    expect(review).toMatch(/Scores out of 10 \(after automatic caps\): grammar 10, accuracy 9, human 8, seo 9\.8, aeo 8\.8; overall 9\.1\./);
+    expect(review).toMatch(/Scores out of 10 \(after automatic caps\): grammar 10, accuracy 9\.5, human 8, seo 9\.8, aeo 8\.8; overall 9\.2\./);
     expect(review).toContain("1. [high][accuracy] Text: \"so nothing falls between vendors\" Fix: [unsupported] not stated. cut");
     expect(review).toContain("2. [high][accuracy] Text: \"Since 1999\" Fix: [fabricated] no year. cut [unverified: this exact text was not found in the draft]");
     expect(review).toContain("3. [medium][aeo] Text: \"quoted problem for e1\" Fix: [e1: The first one or two sentences answer the main question directly.] fix for e1");
@@ -708,10 +721,10 @@ describe("pipeline with scoring v3", () => {
   it("(a) target reached with an open claim does not stop; the next review verifies previous findings; passes once the claim is gone", () => {
     const { job, asset } = first;
     expect(job.status).toBe("done");
-    expect(asset.history.map((h: any) => h.overall)).toEqual([9.4, 9.9]); // review 2: h3 partial -> human 10 × 7.5/8 = 9.4
+    expect(asset.history.map((h: any) => h.overall)).toEqual([9.5, 9.9]); // review 1: one unsupported claim, accuracy 9.5; review 2: h3 partial -> human 10 × 7.5/8 = 9.4
     expect(asset.history[0].openClaims).toBe(1);
     expect(asset.history[0].claims).toEqual([Object.assign({}, CLAIM_V0_ONLY, { verified: true })]);
-    expect(asset.history[0].scores.accuracy).toBe(9);
+    expect(asset.history[0].scores.accuracy).toBe(9.5);
     expect(asset.history[0].rawScores.accuracy).toBe(10);
     expect(asset.history[1].openClaims).toBe(0);
     expect(asset.status).toBe("passed");
