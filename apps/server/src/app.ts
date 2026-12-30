@@ -24,6 +24,8 @@ import { registerAccountRoutes } from "./routes/account.js";
 import { registerDataRoutes } from "./routes/data.js";
 import { registerStrategyRoutes } from "./routes/strategy.js";
 import { registerInboxRoutes } from "./routes/inbox.js";
+import { registerPublishingRoutes } from "./routes/publishing.js";
+import { defaultPublishDeps, PublishRefused, type PublishDeps } from "./publish/service.js";
 import { checkJobGate } from "./serp/gate.js";
 import type { SampleFn } from "@seo/kernel";
 import { dataClients, type DataClients } from "./data/factory.js";
@@ -31,7 +33,7 @@ import { clientStatus } from "./clients.js";
 import { checkBudget, type BudgetCheck } from "./budgets.js";
 import type { Alerter } from "./alerts.js";
 
-export interface AppDeps { cfg: Config; pool: pg.Pool; redis: Redis | null; webDist?: string | null; mk?: MasterKey; alerter?: Alerter | null; data?: DataClients; /** tests: a scripted AI for the strategy and inbox pages */ sample?: SampleFn | null }
+export interface AppDeps { cfg: Config; pool: pg.Pool; redis: Redis | null; webDist?: string | null; mk?: MasterKey; alerter?: Alerter | null; data?: DataClients; /** tests: a scripted AI for the strategy and inbox pages */ sample?: SampleFn | null; /** tests: an in-memory site behind the publishing pages */ publish?: PublishDeps }
 
 declare module "fastify" { interface FastifyRequest { db: pg.Pool } }
 
@@ -46,6 +48,16 @@ const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js
 
 /** Paths anyone may reach (they check the session themselves where needed). */
 const PUBLIC = new Set(["/api/health", "/login", "/login/2fa", "/setup/2fa", "/logout", "/favicon.ico"]);
+
+/** The publish service for the pages. Without the site connector everything else must still run, so the pages then say that publishing is off. */
+async function publishDeps(b: Parameters<typeof defaultPublishDeps>[0]): Promise<{ publish: PublishDeps; publishOff?: string }> {
+  try { return { publish: await defaultPublishDeps(b) }; }
+  catch (e: any) {
+    b.log?.(`[publish] publishing is off: ${e?.message ?? e}`);
+    const publishOff = "The part of the machine that talks to GitHub and Netlify isn't available on this server, so nothing can be published.";
+    return { publish: { ...b, connectorFor: () => { throw new PublishRefused("connector_missing", publishOff); } }, publishOff };
+  }
+}
 
 export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
   const { cfg, redis } = d;
@@ -127,7 +139,9 @@ export async function buildApp(d: AppDeps): Promise<FastifyInstance> {
   registerDataRoutes(app, { cfg, sys, redis, alerter: d.alerter ?? null, data: dataClientsForPages, who });
   const pageDeps = { cfg, sys, redis, mk, alerter: d.alerter ?? null, data: dataClientsForPages, who, sample: d.sample };
   registerStrategyRoutes(app, pageDeps);
-  registerInboxRoutes(app, pageDeps);
+  const publishing = d.publish ? { publish: d.publish } : await publishDeps({ cfg, sys, mk, alerter: d.alerter ?? null, data: dataClientsForPages, log: (m) => app.log.info(m) });
+  registerInboxRoutes(app, { ...pageDeps, ...publishing });
+  registerPublishingRoutes(app, { ...pageDeps, ...publishing });
 
   /* ---- API ---- */
   app.get("/api/health", async () => {

@@ -435,3 +435,43 @@ It ends with "Done." If it stops with a red **STOPPED** line, send that screen t
 **Where approval happens.** Only the Inbox approves a page. The "fact-checked" and "Approved" ticks on the old Library screen are notes and do not count. In the Inbox, **Approve** stays unavailable until every `[ADD: ...]` placeholder is filled in (use **Edit the text**) and the **Facts checked** box is ticked for the text as it is now. Any edit after that needs a new tick.
 
 **YMYL clients (Consult Pros).** Before activating one, fill `approved_source_list` for it in `config/owner.yaml` with the official sites its pages may cite (for example `[dhcs.ca.gov, carf.org]`), then run the install command again.
+
+
+## Phase 4: publishing setup (Netlify)
+
+Nothing is published until you press Publish on a page, and the machine never writes to the live branch directly: it proposes a change on GitHub, you look at Netlify's preview, and only your Publish merges it.
+
+**1. Install the new version.** Put `seo-machine-4.zip` (from the build chat) in your Downloads folder, then paste this into Terminal on your Mac. It asks for the server password twice and ends with "Done."
+
+```bash
+scp ~/Downloads/seo-machine-4.zip root@186.242.209.46:/root/ && ssh -t root@186.242.209.46 'apt-get install -y -qq unzip >/dev/null && mkdir -p /opt/seo && unzip -oq /root/seo-machine-4.zip -d /opt/seo && bash /opt/seo/seo-machine/deploy/install.sh'
+```
+
+**2. Create the GitHub token** (a key that lets the server work on the website's repository and nothing else).
+1. Open https://github.com/settings/personal-access-tokens/new while signed in to the GitHub account that owns `elevationagcy/monetizebrands-site` (if the repository belongs to the `elevationagcy` organization, choose it under **Resource owner**).
+2. **Token name:** `seo-machine publishing`. **Expiration:** 1 year.
+3. **Repository access:** "Only select repositories", then pick `monetizebrands-site` only.
+4. **Permissions, Repository permissions:** set **Contents** to "Read and write", **Pull requests** to "Read and write", **Commit statuses** to "Read-only". Leave everything else as it is.
+5. Press **Generate token** and copy it (it starts with `github_pat_`). Do not paste it into any chat.
+
+**3. Store the token on the server.** Paste this into Terminal. When it asks for the value, paste the token and press Enter (nothing shows while you paste).
+
+```bash
+ssh -t root@186.242.209.46 'cd /opt/seo/seo-machine && docker compose --env-file /opt/seo/secrets.env exec api node apps/server/dist/cli.js credential-set monetize-brands github'
+```
+
+**4. Enter the Netlify project name.** In Netlify, open the monetizebrands.com project. Its Netlify address looks like `something.netlify.app`; the name is the `something`. Open https://seo.monetizebrands.com/publishing?client=monetize-brands, type it under **Enter the Netlify project name** and press **Save the name**.
+
+**5. Check the connection.** Paste this into Terminal. It should say everything is in order; if not, it says what to change.
+
+```bash
+ssh -t root@186.242.209.46 'cd /opt/seo/seo-machine && docker compose --env-file /opt/seo/secrets.env exec api node apps/server/dist/cli.js publish-check monetize-brands'
+```
+
+**6. Publish one page (the canary).** In the Inbox, open an approved page. In its **Publish** panel press **Make a preview**, wait a minute or two, press **Check again** until the preview link appears, and open it. Read the notes beside it (for example links shown as plain text because their pages aren't live yet). If it looks right, tick **I looked at the preview** and press **Publish**. The page goes live within about 5 minutes, between 8 AM and 6 PM Los Angeles time. The panel then shows **Live and checked**. Until this first page is checked, no second page can be published.
+
+**If something is wrong with a live page:** open it in the Inbox and press **Roll back**, look at the preview of the rollback, then **Publish the rollback**.
+
+**Limits.** At first: 2 pages a day and 8 a week for this site, 8 a day across all sites. You change them on the Publishing page (authenticator code needed).
+
+**In Netlify, leave these as they are:** Deploy Previews on for pull requests, and previews not password-protected (the server has to open the preview to confirm it).

@@ -33,11 +33,12 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .bar { height:8px; background:var(--panel-2); border-radius:4px; overflow:hidden; } .bar > span { display:block; height:100%; background:var(--accent); }
 .bar.warn > span { background:#c27c0e; } .bar.over > span { background:var(--bad); }
 nav.tabs a { margin-right:14px; }
+@media (max-width:700px) { header.top { flex-wrap:wrap; } header.top a, header.top button { display:inline-block; min-height:40px; padding:9px 4px !important; } }
 `;
 
 export function page(title: string, body: string, opts: { user?: { email: string; role: string } | null; narrow?: boolean } = {}): string {
   const top = opts.user
-    ? `<header class="top"><span class="brand"><a href="/" style="text-decoration:none;color:inherit">SEO Asset Machine</a></span><span class="small muted">${esc(opts.user.email)} (${esc(opts.user.role)}) · <a href="/inbox">Inbox</a> · <a href="/strategy">Strategy</a> · <a href="/data">Data</a> · <a href="/account">Account</a> · <form method="post" action="/logout" style="display:inline"><button class="secondary" style="margin:0;padding:3px 10px">Sign out</button></form></span></header>`
+    ? `<header class="top"><span class="brand"><a href="/" style="text-decoration:none;color:inherit">SEO Asset Machine</a></span><span class="small muted">${esc(opts.user.email)} (${esc(opts.user.role)}) · <a href="/inbox">Inbox</a> · <a href="/strategy">Strategy</a> · <a href="/data">Data</a> · <a href="/publishing">Publishing</a> · <a href="/account">Account</a> · <form method="post" action="/logout" style="display:inline"><button class="secondary" style="margin:0;padding:3px 10px">Sign out</button></form></span></header>`
     : "";
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${esc(title)} · SEO Asset Machine</title><style>${CSS}</style></head><body>${top}<main class="${opts.narrow ? "narrow" : "wrap"}">${body}</main></body></html>`;
 }

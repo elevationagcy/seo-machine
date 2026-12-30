@@ -12,9 +12,15 @@
  * Collecting it takes more than one run: rank results arrive from DataForSEO's queue over the
  * following minutes, and a site with more than 2,000 URLs needs more than a day of inspections.
  * `advanceBaseline` is called by the scheduler until the snapshot is complete.
+ *
+ * There are two kinds. "provisional" is taken from the Data page once the site is connected.
+ * "final" is started by the publish service before a domain's first publish (Phase 4): the same
+ * steps again, with ranks for every keyword on the approved list, and it isn't complete until
+ * each of those has a rank check from the day it started or later.
  */
 import type pg from "pg";
 import { audit } from "../repo/audit.js";
+import { approvedList } from "../strategy/lists.js";
 import { getDomain } from "./domains.js";
 import { addDays, collectRankChecks, laDate, postRankChecks, runConnector, syncGa4, syncGsc, syncInspection, syncPagespeed, syncSitemap, type ConnectorKind, type DataDeps } from "./sync.js";
 
@@ -25,6 +31,7 @@ async function viaConnector(d: DataDeps, clientId: string, kind: ConnectorKind, 
   return r.detail;
 }
 
+export type BaselineKind = "provisional" | "final";
 export interface BaselineRow { id: number; clientId: string; kind: string; status: string; startedAt: string; completedAt: string | null; missing: string[]; summary: any }
 const toRow = (r: any): BaselineRow => ({ id: Number(r.id), clientId: r.client_id, kind: r.kind, status: r.status, startedAt: r.started_at, completedAt: r.completed_at, missing: r.missing ?? [], summary: r.summary });
 
@@ -34,7 +41,7 @@ export async function latestBaseline(q: pg.Pool, clientId: string): Promise<Base
 }
 
 /** What must be in place before a baseline can be taken. */
-export async function baselinePrerequisites(d: DataDeps, clientId: string): Promise<string[]> {
+export async function baselinePrerequisites(d: DataDeps, clientId: string, kind: BaselineKind = "provisional"): Promise<string[]> {
   const dom = await getDomain(d.q, d.cfg, clientId);
   const missing: string[] = [];
   if (!dom) return ["the client's domain"];
@@ -43,13 +50,17 @@ export async function baselinePrerequisites(d: DataDeps, clientId: string): Prom
   if (!dom.ga4PropertyId) missing.push("the GA4 property ID (Data page)");
   if (!d.dfs) missing.push("DataForSEO (install.sh --dataforseo)");
   if (!dom.locationCode) missing.push("the rank location (Data page)");
+  if (kind === "final" && !(await approvedList(d.q, clientId))) missing.push("an approved keyword list (Strategy page)");
   return missing;
 }
 
-/** Starts a baseline. Fails at once, listing what is missing, if prerequisites are not met. */
-export async function startBaseline(d: DataDeps, clientId: string, actor: { userId?: number | null } = {}): Promise<BaselineRow> {
-  const missing = await baselinePrerequisites(d, clientId);
-  const kind = "provisional"; // the final baseline is taken right before the domain's first publish (Phase 4)
+/**
+ * Starts a baseline. Fails at once, listing what is missing, if prerequisites are not met.
+ * defer: only record it as started; the scheduler's "ranks" task does the collecting.
+ */
+export async function startBaseline(d: DataDeps, clientId: string, actor: { userId?: number | null } = {}, opts: { kind?: BaselineKind; defer?: boolean } = {}): Promise<BaselineRow> {
+  const kind = opts.kind ?? "provisional";
+  const missing = await baselinePrerequisites(d, clientId, kind);
   if (missing.length) {
     const r = await d.q.query("INSERT INTO baselines (client_id, kind, status, missing, completed_at, summary) VALUES ($1,$2,'failed',$3, now(), $4) RETURNING *",
       [clientId, kind, JSON.stringify(missing), { message: "Not taken: set these up first." }]);
@@ -58,11 +69,20 @@ export async function startBaseline(d: DataDeps, clientId: string, actor: { user
   }
   await d.q.query("UPDATE baselines SET status = 'failed', completed_at = now(), summary = coalesce(summary, '{}'::jsonb) || '{\"message\":\"replaced by a newer baseline\"}' WHERE client_id = $1 AND status = 'collecting'", [clientId]);
   const r = await d.q.query("INSERT INTO baselines (client_id, kind, status, summary) VALUES ($1,$2,'collecting',$3) RETURNING *", [clientId, kind, { steps: {} }]);
-  await audit(d.sys, { actorType: actor.userId ? "user" : "system", actorId: actor.userId != null ? String(actor.userId) : null, action: "baseline.start", clientId, outputs: { id: Number(r.rows[0].id) } });
-  return advanceBaseline(d, toRow(r.rows[0]));
+  await audit(d.sys, { actorType: actor.userId ? "user" : "system", actorId: actor.userId != null ? String(actor.userId) : null, action: "baseline.start", clientId, outputs: { id: Number(r.rows[0].id), kind } });
+  return opts.defer ? toRow(r.rows[0]) : advanceBaseline(d, toRow(r.rows[0]));
 }
 
 type Step = "gsc" | "ga4" | "sitemap" | "inspection" | "pagespeed" | "ranks_post" | "ranks_collect";
+
+/** Final baseline: approved keywords (that the owner hasn't stopped tracking) without a rank check since the day it started. */
+async function unrankedApproved(q: pg.Pool, clientId: string, since: string): Promise<string[]> {
+  const list = (await approvedList(q, clientId))?.keywords.map((k) => k.keyword) ?? [];
+  const r = await q.query(
+    `SELECT keyword FROM rank_keywords k WHERE client_id = $1 AND active AND keyword = ANY($2::text[])
+        AND NOT EXISTS (SELECT 1 FROM rank_checks c WHERE c.client_id = k.client_id AND c.keyword = k.keyword AND c.day >= $3) ORDER BY keyword`, [clientId, list, laDate(new Date(since))]);
+  return r.rows.map((x) => x.keyword as string);
+}
 
 /** Runs whatever steps are still open. Safe to call repeatedly. */
 export async function advanceBaseline(d: DataDeps, b: BaselineRow): Promise<BaselineRow> {
@@ -87,7 +107,10 @@ export async function advanceBaseline(d: DataDeps, b: BaselineRow): Promise<Base
   const pendingUrls = Number((await d.q.query("SELECT count(*)::int AS n FROM tracked_urls WHERE client_id = $1 AND in_sitemap AND last_inspected_at IS NULL", [b.clientId])).rows[0].n);
   const pendingRanks = Number((await d.q.query("SELECT count(*)::int AS n FROM dfs_tasks WHERE client_id = $1 AND status = 'posted'", [b.clientId])).rows[0].n);
   steps.inspection = { ok: pendingUrls === 0 && !("error" in inspection), at: new Date().toISOString(), result: { ...inspection, pendingUrls } };
-  steps.ranks_collect = { ok: pendingRanks === 0 && !("error" in ranks), at: new Date().toISOString(), result: { ...ranks, pendingRanks } };
+  // A final baseline can't be complete with holes in the ranks: a keyword the data budget or a failed task left out is posted again next time.
+  const unranked = b.kind === "final" ? await unrankedApproved(d.q, b.clientId, b.startedAt) : [];
+  if (unranked.length && !pendingRanks && steps.ranks_post?.ok) steps.ranks_post = { ...steps.ranks_post, ok: false, error: `no rank yet for ${unranked.length} approved keyword(s)` };
+  steps.ranks_collect = { ok: pendingRanks === 0 && !unranked.length && !("error" in ranks), at: new Date().toISOString(), result: { ...ranks, pendingRanks, ...(unranked.length ? { unranked: unranked.length } : {}) } };
 
   const hardFail = (["gsc", "ga4"] as Step[]).filter((s) => steps[s] && !steps[s].ok);
   const allOk = (["gsc", "ga4", "sitemap", "pagespeed", "ranks_post", "inspection", "ranks_collect"] as Step[]).every((s) => steps[s]?.ok);

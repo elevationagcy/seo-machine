@@ -1,0 +1,3 @@
+# Send the apex domain to www
+https://example-studio.test/*  https://www.example-studio.test/:splat  301!
+/older  /old-stuff  301

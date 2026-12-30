@@ -152,24 +152,29 @@ export async function syncSitemap(d: DataDeps, clientId: string): Promise<any> {
  *   2. spends the day's calls on new URLs first: published by the machine or first seen in the
  *      last 30 days and not yet indexed, then URLs never inspected, then the oldest inspection;
  *   3. inspects a URL at most once a day, and indexed older URLs at most once a week;
+ *      a page published by the machine: every day for 30 days (indexed or not), then once a week
+ *      until day 90 (indexed or not), then like any other URL;
  *   4. stays under the per-minute limit.
  */
 export const INSPECTION_DAILY_LIMIT = 2000;
 export const INSPECTION_MINUTE_LIMIT = 600;
 
-export async function pickUrlsToInspect(q: pg.Pool, clientId: string, max: number): Promise<Array<{ url: string; isNew: boolean }>> {
+export async function pickUrlsToInspect(q: pg.Pool, clientId: string, max: number, now: Date = new Date()): Promise<Array<{ url: string; isNew: boolean }>> {
   if (max <= 0) return [];
   const r = await q.query(
     `SELECT url,
-            ((published_at IS NOT NULL AND published_at > now() - interval '30 days') OR first_seen_at > now() - interval '30 days')
+            ((published_at IS NOT NULL AND published_at > $3::timestamptz - interval '30 days') OR first_seen_at > $3::timestamptz - interval '30 days')
               AND coalesce(verdict, '') <> 'PASS' AS is_new
        FROM tracked_urls
       WHERE client_id = $1 AND (in_sitemap OR source <> 'sitemap')
-        AND (last_inspected_at IS NULL OR last_inspected_at < now() - interval '20 hours')
-        AND NOT (coalesce(verdict, '') = 'PASS' AND coalesce(last_inspected_at > now() - interval '7 days', false)
-                 AND NOT ((published_at IS NOT NULL AND published_at > now() - interval '30 days') OR first_seen_at > now() - interval '30 days'))
+        AND (last_inspected_at IS NULL OR last_inspected_at < $3::timestamptz - interval '20 hours')
+        AND NOT (coalesce(verdict, '') = 'PASS' AND coalesce(last_inspected_at > $3::timestamptz - interval '7 days', false)
+                 AND NOT ((published_at IS NOT NULL AND published_at > $3::timestamptz - interval '30 days') OR first_seen_at > $3::timestamptz - interval '30 days'))
+        -- Phase 4: days 30 to 90 after publishing are weekly, also for a page that isn't indexed
+        AND NOT coalesce(published_at <= $3::timestamptz - interval '30 days' AND published_at > $3::timestamptz - interval '90 days'
+                         AND last_inspected_at > $3::timestamptz - interval '6 days 20 hours', false)
       ORDER BY is_new DESC, (published_at IS NOT NULL) DESC, last_inspected_at ASC NULLS FIRST, url
-      LIMIT $2`, [clientId, max]);
+      LIMIT $2`, [clientId, max, now.toISOString()]);
   return r.rows.map((x) => ({ url: x.url, isNew: !!x.is_new }));
 }
 
@@ -199,7 +204,7 @@ export async function syncInspection(d: DataDeps, clientId: string, opts: { max?
   const day = pacificDate(d.now?.() ?? new Date());
   const perDay = Math.min(INSPECTION_DAILY_LIMIT, d.limits?.inspectionPerDay ?? INSPECTION_DAILY_LIMIT);
   const remaining = perDay - (await quotaUsed(d.sys, dom.gscProperty, day));
-  const want = await pickUrlsToInspect(d.q, clientId, Math.min(remaining, opts.max ?? remaining));
+  const want = await pickUrlsToInspect(d.q, clientId, Math.min(remaining, opts.max ?? remaining), d.now?.());
   const granted = await reserveInspections(d.sys, dom.gscProperty, day, want.length, want.filter((w) => w.isNew).length, perDay);
   const batch = want.slice(0, granted);
   const perMinute = Math.min(INSPECTION_MINUTE_LIMIT, d.limits?.inspectionPerMinute ?? 500);
@@ -226,10 +231,11 @@ export async function syncInspection(d: DataDeps, clientId: string, opts: { max?
   return { day, inspected: done, indexed, errors, newFirst: batch.filter((b) => b.isNew).length, quotaUsed: await quotaUsed(d.sys, dom.gscProperty, day), quotaLimit: perDay, skippedForQuota: want.length - batch.length, ...(errors ? { lastError } : {}) };
 }
 
-/** Called when the machine publishes a page (Phase 4+): tracks it so it is inspected first. */
-export async function trackPublishedUrl(q: pg.Pool, clientId: string, url: string): Promise<void> {
-  await q.query(`INSERT INTO tracked_urls (client_id, url, source, published_at, in_sitemap) VALUES ($1, $2, 'published', now(), false)
-                 ON CONFLICT (client_id, url) DO UPDATE SET published_at = now()`, [clientId, url]);
+/** Called when the machine publishes a page (publish/service.ts, inside its transaction): tracks it so it is inspected first. */
+export async function trackPublishedUrl(q: pg.Pool | pg.PoolClient, clientId: string, url: string, at: Date = new Date()): Promise<void> {
+  // source becomes "published" for a sitemap URL too, so it is still inspected if it drops out of the sitemap
+  await q.query(`INSERT INTO tracked_urls (client_id, url, source, published_at, in_sitemap) VALUES ($1, $2, 'published', $3, false)
+                 ON CONFLICT (client_id, url) DO UPDATE SET published_at = EXCLUDED.published_at, source = 'published'`, [clientId, url, at.toISOString()]);
 }
 
 /* ------------------------------------------------------------------ GA4 key events */

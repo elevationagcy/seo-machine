@@ -11,6 +11,7 @@
  *   rotate-master-key           rewrap every stored secret under NEW_MASTER_KEY
  *   alert-test                  send a test alert to Telegram and email
  *   budget                      this month's AI spend against the budgets
+ *   publish-check <client>      can this client's site be published to? Says what to fix; changes nothing
  *   google-verify <domain> [client-id]   make the Google service account a verified owner of a domain
  *                               (when Search Console's Add-user screen refuses its email); shows the DNS record to add
  *
@@ -31,6 +32,8 @@ import { audit } from "./repo/audit.js";
 import { loadServiceAccount } from "./data/google.js";
 import { cleanDomain, confirmDomain, getDnsToken, verifyClient } from "./data/site-verify.js";
 import { getDomain, updateDomain } from "./data/domains.js";
+import { publishCheck } from "./publish-check.js";
+import { defaultPublishDeps } from "./publish/service.js";
 
 function ask(question: string, hidden = false): Promise<string> {
   let muted = false;
@@ -52,7 +55,8 @@ async function askNewPassword(email: string): Promise<string> {
   }
 }
 
-export const credentialContext = (id: string) => `credential:${id}`;
+export { credentialContext } from "./crypto/envelope.js";
+import { credentialContext } from "./crypto/envelope.js";
 
 async function main() {
   const [cmd, ...args] = process.argv.slice(2);
@@ -147,6 +151,13 @@ async function main() {
         for (const c of s.perClient) console.log(`  ${c.clientId}: $${c.spent.toFixed(2)}`);
         return;
       }
+      case "publish-check": {
+        const clientId = args[0];
+        if (!clientId) { console.log("usage: publish-check <client>"); process.exitCode = 1; return; }
+        const mk = MasterKey.fromBase64(cfg.masterKey);
+        if (!(await publishCheck(cfg, sys, clientId, () => defaultPublishDeps({ cfg, sys, mk, alerter: null }), (l) => console.log(l)))) process.exitCode = 1;
+        return;
+      }
       case "google-verify": {
         const domain = cleanDomain(args[0] ?? "");
         const clientId = args[1] ?? null;
@@ -174,7 +185,7 @@ async function main() {
         return;
       }
       default:
-        console.log("commands: create-owner, reset-2fa, set-password, users, credential-set, credential-list, rotate-master-key, alert-test, budget, google-verify");
+        console.log("commands: create-owner, reset-2fa, set-password, users, credential-set, credential-list, rotate-master-key, alert-test, budget, publish-check, google-verify");
         if (cmd) process.exitCode = 1;
     }
   } finally { await raw.end(); }

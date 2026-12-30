@@ -11,6 +11,9 @@
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
+/** The additional authenticated data a client credential is sealed with: ties the sealed value to its row. */
+export const credentialContext = (id: string) => `credential:${id}`;
+
 export interface Box { iv: string; ct: string; tag: string }
 export interface Sealed { v: 1; kid: string; dek: Box; data: Box }
 

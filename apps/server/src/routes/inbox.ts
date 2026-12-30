@@ -11,8 +11,8 @@
  *   POST /inbox/batch            always refused in Phase 3
  *
  * Every form that decides something carries the hash of the content the person was looking at. If
- * the stored content has another hash by then, nothing happens. Nothing here publishes, calls an
- * outside service or uses AI.
+ * the stored content has another hash by then, nothing happens. Nothing here publishes or uses AI.
+ * An approved asset's page also shows the "Publish" panel of routes/publishing.ts, which has its own actions.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type pg from "pg";
@@ -24,13 +24,14 @@ import { Highlighter } from "../inbox/highlight.js";
 import { approvedKeywords, assetFacts, getItem, keptReview, listItems, lockInbox, normKeyword, OWNER_EDIT, placeholdersIn, reviewMinutes, serpSummaries, syncInbox, syncLocked, ymylFindings, type InboxItem } from "../inbox/sync.js";
 import { audit } from "../repo/audit.js";
 import { esc, hidden, msg, page } from "../web/pages.js";
-import type { PageRouteDeps } from "./shared.js";
+import { publishPanel, type PublishingRouteDeps } from "./publishing.js";
 
 const KIND_LABEL: Record<string, string> = { asset: "Page or article", target_list: "Target keyword list" };
 const STATUS_LABEL: Record<string, string> = { open: "Waiting", snoozed: "Snoozed", approved: "Approved", rejected: "Rejected" };
 const DONE: Record<string, string> = {
   facts: "Facts checked: recorded for exactly this text.",
-  approved: "Approved. The approval covers exactly this text and lasts 72 hours. Nothing was published.",
+  approved: "Approved. The approval covers exactly this text and lasts 72 hours. Nothing was published. Next: make a preview under \"Publish\" below.",
+  verified: "Confirmed that it's you. Now press the button again.",
   edited: "Saved. The automatic checks ran again. The fact check and any approval were cleared, because the text changed.",
   same: "Nothing was changed, so the fact check and approval stay as they were.",
   rejected: "Rejected. The reason is stored here.", snoozed: "Snoozed.",
@@ -71,7 +72,7 @@ const strategyUrl = (clientId: string) => `/strategy?client=${encodeURIComponent
 interface Loaded { item: InboxItem; asset: any | null; sha: string | null }
 interface Gate { placeholders: string[]; factCheck: { by: string; at: Date } | null; ymyl: any[]; ymylUnreviewed: boolean; approval: Verification; reasons: string[] }
 
-export function registerInboxRoutes(app: FastifyInstance, d: PageRouteDeps) {
+export function registerInboxRoutes(app: FastifyInstance, d: PublishingRouteDeps) {
   const role = (req: FastifyRequest) => req.auth.user!.role;
   const html = (reply: FastifyReply, req: FastifyRequest, title: string, body: string, code = 200) =>
     reply.code(code).type("text/html").header("cache-control", "no-store").send(page(title, STYLE + body, { user: req.auth.user }));
@@ -229,6 +230,7 @@ export function registerInboxRoutes(app: FastifyInstance, d: PageRouteDeps) {
       ${g.ymyl.length || g.ymylUnreviewed ? ok(false, "", g.ymyl.length ? `<a href="#ymyl">${plural(g.ymyl.length, "YMYL finding")} open</a>` : "Needs a review with the YMYL rules") : ""}</ul>
       <p class="small muted">About ${plural(facts.reviewMinutes, "minute")} to review · ${facts.words} words · ${typeof data.costUsd === "number" ? `AI cost ${usd(data.costUsd)}` : "AI cost not recorded"}</p>
       <div class="acts"><a class="btn" href="#decide">Go to the decision</a></div></div>`);
+    p.push(await publishPanel(req, d, { clientId: item.clientId, assetId: item.refId, back: `/inbox/${item.id}` })); // empty until the text is approved
 
     if (g.ymyl.length) p.push(`<div class="panel" id="ymyl"><h2>Must be fixed first (YMYL)</h2>${issues(g.ymyl)}</div>`);
     if (g.placeholders.length) p.push(`<div class="panel" id="placeholders"><h2>Missing facts (${g.placeholders.length})</h2><ul class="plain">${g.placeholders.map((t) => `<li><mark class="ph">${esc(t)}</mark></li>`).join("")}</ul>

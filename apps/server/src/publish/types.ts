@@ -70,6 +70,9 @@ export interface DraftRef {
   previewUrl: string | null;
 }
 
+/** What a draft's preview must show before its address is given out: the page file, and the asset id in its <meta name="seo-machine-asset">. */
+export interface PreviewCheck { path: string; marker: string }
+
 export interface LiveState { exists: boolean; content: string | null; sha256: string | null; platformRef: string | null }
 
 export interface ConnectorContext {
@@ -93,7 +96,7 @@ export interface Connector {
   /** Read files of the site as they are now on the production branch (the template page, the redirects file, a page to improve). */
   readSite(ctx: ConnectorContext, paths: string[]): Promise<Record<string, LiveState>>;
   /** Put the changes somewhere not live and reviewable (git: a new branch and a pull request). */
-  createDraft(ctx: ConnectorContext, a: { title: string; body: string; branchHint: string; files: FileChange[] }): Promise<DraftRef>;
+  createDraft(ctx: ConnectorContext, a: { title: string; body: string; branchHint: string; files: FileChange[]; previewCheck?: PreviewCheck }): Promise<DraftRef>;
   /** Replace the draft's content after the asset changed (git: a new commit on the same branch). */
   updateDraft(ctx: ConnectorContext, draft: DraftRef["state"], a: { files: FileChange[] }): Promise<DraftRef>;
   /** Refresh a draft: its current ref and preview URL. Used while waiting for the preview and again at the gate. */
@@ -107,7 +110,7 @@ export interface Connector {
   /** An edit to a page that is already live. For git this is the same draft-then-merge path. */
   applyLiveEdit(ctx: ConnectorContext, draft: DraftRef["state"], a: { expectRef: string; message: string }): Promise<{ result: Record<string, unknown> }>;
   /** Put back the given earlier state of the files as a new draft, to be published through the gate like any other. */
-  rollback(ctx: ConnectorContext, a: { title: string; body: string; branchHint: string; files: FileChange[] }): Promise<DraftRef>;
+  rollback(ctx: ConnectorContext, a: { title: string; body: string; branchHint: string; files: FileChange[]; previewCheck?: PreviewCheck }): Promise<DraftRef>;
 }
 
 export type Q = pg.Pool | pg.PoolClient;

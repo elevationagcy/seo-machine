@@ -332,7 +332,7 @@ describe("inbox item page", () => {
     expect(b).toContain('<mark class="ph">[ADD: phone number]</mark>');
     expect(b).toMatch(/Something about awards nobody can find <span class="muted small">\(not located in the text/); expect(b).toMatch(/Free estimates by phone <span/);
     expect(b).toContain("best-effort aid, not a guarantee"); expect(b).toContain("Local pack: yes"); expect(b).toContain("Remove it"); expect(b).toContain("AI cost not recorded");
-    expect((await get(owner, `/inbox/${id}`)).body).not.toMatch(/<(button|a)[^>]*>\s*Publish/i);
+    expect((await get(owner, `/inbox/${id}`)).body).not.toMatch(/<(button|a)[^>]*>\s*Publish\b/i);
     expect(b).toContain("Your account can only view."); expect(b).not.toContain(`action="/inbox/${id}/`);
     const e = (await get(editor, `/inbox/${id}`)).body; expect(e).toContain(`/inbox/${id}/facts`); expect(e).not.toContain(`/inbox/${id}/approve`); expect(e).not.toContain(`/inbox/${id}/reject`);
   });

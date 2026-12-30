@@ -11,6 +11,8 @@
  *                                (within the 2,000/day quota, new pages first), rank checks posted
  *   ranks      every 15 minutes  collect finished DataForSEO rank tasks; advance baselines
  *   speed      Mondays 06:00     PageSpeed / Core Web Vitals
+ *   publish    every 5 minutes   (Phase 4) publish what the owner authorized, through the publish gate
+ *   verify     every 5 minutes   (Phase 4) compare newly published pages with what was approved
  * Times are in the owner's time zone (America/Los_Angeles). Data tasks run in the background so
  * a long inspection run never delays the heartbeat. Dormant clients are skipped.
  */
@@ -26,15 +28,20 @@ import { clientStatus } from "../clients.js";
 import { dataClients, dataDeps, type DataClients } from "../data/factory.js";
 import { collectRankChecks, postRankChecks, runConnector, syncGa4, syncGsc, syncInspection, syncPagespeed, syncSitemap } from "../data/sync.js";
 import { advanceBaseline, latestBaseline } from "../data/baseline.js";
+import { evaluateBreaker } from "../publish/breaker.js";
+import { runDuePublishes, verifyDue, type PublishDeps } from "../publish/service.js";
 
 export interface SchedulerDeps {
   cfg: Config; sys: pg.Pool; mk: MasterKey; backupUrl: string | null; alerter: Alerter | null; fetchImpl?: typeof fetch; log?: (m: string) => void;
   /** The raw app-role pool, for per-client scoped connections in data tasks. */
   raw?: pg.Pool;
   data?: DataClients;
+  /** Phase 4. Without it the publish and verify tasks don't run. */
+  publish?: PublishDeps;
 }
 
 export type DataTask = "data" | "ranks" | "speed";
+export type PublishTask = "publish" | "verify";
 const running = new Map<string, Promise<void>>();
 
 /** Active (not dormant) clients that have a domain. */
@@ -62,6 +69,9 @@ export async function runDataTask(d: SchedulerDeps, task: DataTask, slot: string
         await one("gsc", () => syncGsc(dd, id));
         await one("ga4", () => syncGa4(dd, id));
         await one("inspection", () => syncInspection(dd, id));
+        // Phase 4: the circuit breaker reads the index statuses that were just collected
+        try { const b = await evaluateBreaker(d.sys, id, new Date(), { alerter: d.alerter }); if (b.breaker === "tripped") lines.push(`${id}/publishing: paused by the circuit breaker`); }
+        catch (e: any) { failures++; lines.push(`${id}/breaker: error (${e?.message ?? e})`); }
         await one("ranks", () => postRankChecks(dd, id));
       } else if (task === "ranks") {
         const open = Number((await q.query("SELECT count(*)::int AS n FROM dfs_tasks WHERE client_id = $1 AND status = 'posted'", [id])).rows[0].n);
@@ -82,14 +92,32 @@ export async function runDataTask(d: SchedulerDeps, task: DataTask, slot: string
   }
 }
 
-/** Starts a data task in the background (one at a time per task kind). */
-function startDataTask(d: SchedulerDeps, task: DataTask, slot: string): string {
+/** Phase 4: one pass over the authorized publishes, or over the pages waiting for their live check. */
+export async function runPublishTask(d: SchedulerDeps, task: PublishTask, slot: string): Promise<"ran" | "skipped" | "failed"> {
+  if (!d.publish || !(await claim(d.sys, task, slot))) return "skipped";
+  const log = d.log ?? console.log;
+  try {
+    const r = task === "publish" ? await runDuePublishes(d.publish) : await verifyDue(d.publish);
+    const { errors, ran, ...rest } = r;
+    const lines = Object.entries(rest).filter(([, v]) => (v as unknown[]).length).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).concat(errors.map((e) => `error ${e.id}: ${e.error}`));
+    await finish(d.sys, task, slot, errors.length ? "error" : "ok", ran ? lines.join("; ") || "nothing due" : "another run was still busy");
+    if (lines.length) log(`[scheduler] ${task} ${slot}: ${lines.join("; ")}`);
+    return errors.length ? "failed" : "ran";
+  } catch (e: any) {
+    await finish(d.sys, task, slot, "error", String(e?.message ?? e)).catch(() => {});
+    log(`[scheduler] ${task} ${slot} failed: ${e?.message ?? e}`);
+    return "failed";
+  }
+}
+
+/** Starts a data or publish task in the background (one at a time per task kind). */
+function startTask(d: SchedulerDeps, task: DataTask | PublishTask, slot: string): string {
   if (running.has(task)) return "busy";
-  const p = runDataTask(d, task, slot).then(() => {}, () => {}).finally(() => running.delete(task));
+  const p = (task === "publish" || task === "verify" ? runPublishTask(d, task, slot) : runDataTask(d, task, slot)).then(() => {}, () => {}).finally(() => running.delete(task));
   running.set(task, p);
   return "started";
 }
-/** Tests: wait for background data tasks. */
+/** Tests: wait for background tasks. */
 export async function settleDataTasks(): Promise<void> { await Promise.all([...running.values()]); }
 
 export function zonedParts(d: Date, tz: string): { date: string; hour: number; minute: number } {
@@ -149,9 +177,14 @@ export async function tick(d: SchedulerDeps, now = new Date()): Promise<Record<s
   out.heartbeat = await runTask(d, "heartbeat", `${z.date}T${String(z.hour).padStart(2, "0")}:${String(Math.floor(z.minute / 5) * 5).padStart(2, "0")}`);
   if (z.hour * 60 + z.minute >= 3 * 60 + 15) out.backup = await runTask(d, "backup", z.date);
   if (z.hour * 60 + z.minute >= 4 * 60) out.purge = await runTask(d, "purge", z.date);
-  if (z.hour >= 5) out.data = startDataTask(d, "data", z.date);
-  out.ranks = startDataTask(d, "ranks", `${z.date}T${String(z.hour).padStart(2, "0")}:${String(Math.floor(z.minute / 15) * 15).padStart(2, "0")}`);
+  if (z.hour >= 5) out.data = startTask(d, "data", z.date);
+  out.ranks = startTask(d, "ranks", `${z.date}T${String(z.hour).padStart(2, "0")}:${String(Math.floor(z.minute / 15) * 15).padStart(2, "0")}`);
   const weekday = new Date(z.date + "T12:00:00Z").getUTCDay();
-  if (weekday === 1 && z.hour >= 6) out.speed = startDataTask(d, "speed", z.date);
+  if (weekday === 1 && z.hour >= 6) out.speed = startTask(d, "speed", z.date);
+  if (d.publish) {
+    const five = `${z.date}T${String(z.hour).padStart(2, "0")}:${String(Math.floor(z.minute / 5) * 5).padStart(2, "0")}`;
+    out.publish = startTask(d, "publish", five);
+    out.verify = startTask(d, "verify", five);
+  }
   return out;
 }

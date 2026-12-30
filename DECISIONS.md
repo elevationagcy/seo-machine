@@ -432,3 +432,24 @@ The provisional rank list comes from the top 50 Search Console queries, which in
 
 ### D-063 An approved list can be changed for free
 **Date:** 29 December 2026. "Change the approved list" on the Strategy page copies the approved version into the next draft (no data or AI cost), optionally adding one keyword. The approved version stays in force until the owner approves the copy with 2FA. Refused while another draft is open.
+
+### D-064 Publishing a page to a static Netlify site: template page, and plain text for links to pages not live yet
+**Date:** 30 December 2026. New pages copy the head, header and footer of `service-seo.html` (owner.yaml `template_page`) byte for byte and build the body with the site's existing CSS classes. A link to a page of the same site that does not exist yet is rendered as plain text and listed in a note beside the preview, instead of blocking the page or shipping a broken link. The owner's authorization is bound to those exact bytes. The link comes back when the page is rendered again after its target is live.
+
+### D-065 The owner's "I approved it" (29 December) was taken as the go-ahead for Phase 4
+**Date:** 30 December 2026. At that moment the server showed the Phase 3 update not installed and the dentist page still waiting; the owner was told so in the same reply. Phase 4a was built anyway because both readings of his message lead to publishing as the next step and nothing in the build touches a live site. Open on the owner's side: install, the first real target-list revision, the redirect fix's first real run.
+
+### D-066 What a publish authorization signs
+**Date:** 30 December 2026. More than guardrail 3(d) asks: owner, content SHA-256, target URL, expiry (72 h), plus the SHA-256 of the rendered page bytes, the pull request's head commit, the publication id and the action (publish or rollback). HMAC-SHA256, key HKDF(master key, `seo-publish-auth-v1`). Used once; using it rewrites the signature so clearing `used_at` cannot revive it. It is created only by a route handling a logged-in browser session (`via: "web"`), never from a form field.
+
+### D-067 Breaker and rollbacks
+**Date:** 30 December 2026. A tripped circuit breaker fails pages that were already authorized (the owner authorizes again after resuming) and refuses new authorizations; after a resume the same not-indexed URLs do not trip it again, a further one does. Rollbacks are owner-only and signed like publishes but are not held by the limits, the window, the canary rule or the breaker, and do not count toward the limits.
+
+### D-068 Outside-API facts are frozen in docs/PHASE-4-API-FACTS.md
+**Date:** 30 December 2026. The connector agent could not get web permission while the owner was away, so the coordinator read the GitHub REST and Netlify documentation and wrote the facts down; the connector relies only on that file. Unconfirmed items are listed in the file and in the report.
+
+### D-069 The Netlify project name is entered by the owner on the Publishing page
+**Date:** 30 December 2026. It only tells the machine where a pull request's Deploy Preview is. The repository, the live branch and the site address still come from `config/owner.yaml` and cannot be changed in the UI.
+
+### D-070 Phase 4 split: 4a Netlify now, 4b WordPress, inbound links and images next
+**Date:** 30 December 2026. Follows the owner's order (D-053). Until 4b, new pages have no inbound links and no images.

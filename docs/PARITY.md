@@ -748,7 +748,7 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_e2e_v2-375-light | 89 | 390: menu opens | Ported |  |
 | test_e2e_v2-375-light | 90 | 390: menu closes after navigating | Ported |  |
 | test_e2e_v2-375-light | 91 | pages and metrics persist after reload | Ported |  |
-| test_e2e_v2-375-light | 92 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 129 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_e2e_v2-375-light | 92 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 130 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_e2e_v2-375-light | 93 | no page-level horizontal overflow | Ported |  |
 | test_e2e_v2-1280-dark | 1 | client imported | Ported |  |
 | test_e2e_v2-1280-dark | 2 | site pages: the cannot-open-websites note | Ported |  |
@@ -931,5 +931,5 @@ Note on the count: the Phase 0 documents said 763 checks. That figure came from 
 | test_e2e_v2-375-dark | 89 | 390: menu opens | Ported |  |
 | test_e2e_v2-375-dark | 90 | 390: menu closes after navigating | Ported |  |
 | test_e2e_v2-375-dark | 91 | pages and metrics persist after reload | Ported |  |
-| test_e2e_v2-375-dark | 92 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 129 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
+| test_e2e_v2-375-dark | 92 | zero console errors / native dialogs / network | Replaced | The v2 page made no network requests; the server page must talk to its own API. All 130 recorded entries are requests to the same server (the page or /api/...); no console errors or native dialogs. Page errors: e2e.test.ts "raised no page errors". |
 | test_e2e_v2-375-dark | 93 | no page-level horizontal overflow | Ported |  |

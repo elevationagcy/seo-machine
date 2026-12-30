@@ -106,7 +106,8 @@ function guardedLookup(hostname: string, options: any, cb: (err: NodeJS.ErrnoExc
 }
 
 export interface FetchOpts { maxBytes?: number; timeoutMs?: number; skipRobots?: boolean; accept?: string; allowPrivateForTests?: boolean }
-export interface FetchResult { url: string; status: number; contentType: string; body: Buffer; text(): string }
+/** `headers`: the final response's headers, lower-case names (the live check reads x-robots-tag from it). */
+export interface FetchResult { url: string; status: number; contentType: string; body: Buffer; text(): string; headers: Record<string, string> }
 
 export class SafeFetcher {
   private agent: Agent;
@@ -156,7 +157,7 @@ export class SafeFetcher {
         try { body = gunzipSync(body, { maxOutputLength: max }); }
         catch (e: any) { if (e?.code === "ERR_BUFFER_TOO_LARGE" || e instanceof RangeError) throw tooLarge(); throw new FetchBlocked("could not decompress the gzip body"); }
       }
-      return { url: cur.toString(), status: r.status, contentType: r.headers.get("content-type") ?? "", body, text: () => body.toString("utf8") };
+      return { url: cur.toString(), status: r.status, contentType: r.headers.get("content-type") ?? "", body, text: () => body.toString("utf8"), headers: Object.fromEntries([...r.headers.entries()].map(([k, v]) => [k.toLowerCase(), v])) };
     }
     throw new TooManyRedirects("too many redirects");
   }

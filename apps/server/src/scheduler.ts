@@ -6,14 +6,20 @@ import { MasterKey } from "./crypto/envelope.js";
 import { createDb, scoped } from "./db/client.js";
 import { runTask, runDataTask, tick } from "./jobs/schedule.js";
 import { dataClients } from "./data/factory.js";
+import { defaultPublishDeps, type PublishDeps } from "./publish/service.js";
 
 const cfg = loadConfig();
 console.log("[scheduler] config", JSON.stringify(describeConfig(cfg)));
 const mk = MasterKey.fromBase64(cfg.masterKey);
-const { pool: raw } = createDb(cfg.databaseUrl, 4);
+const { pool: raw } = createDb(cfg.databaseUrl, 8);
 const sys = scoped(raw, "all");
 const alerter = new Alerter(cfg, sys);
-const deps = { cfg, sys, raw, mk, backupUrl: process.env.BACKUP_DATABASE_URL || null, alerter, data: dataClients(cfg) };
+const data = dataClients(cfg);
+// Phase 4: the publish and live-check tasks. The rest of the scheduler must run even if this part can't load.
+let publish: PublishDeps | undefined;
+try { publish = await defaultPublishDeps({ cfg, sys, mk, alerter, data }); }
+catch (e: any) { console.error("[scheduler] publishing is off:", e.message); await alerter.send("connector", "Publishing is off", `The scheduler couldn't load the publishing part: ${e.message}`, { dedupeKey: "publish-off", quietHours: 24 }); }
+const deps = { cfg, sys, raw, mk, backupUrl: process.env.BACKUP_DATABASE_URL || null, alerter, data, publish };
 if (deps.data.googleError) console.warn("[scheduler] Google key:", deps.data.googleError);
 
 let busy = false;

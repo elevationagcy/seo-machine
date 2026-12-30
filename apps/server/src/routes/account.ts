@@ -80,7 +80,7 @@ export function registerAccountRoutes(app: FastifyInstance, d: AccountDeps) {
     const step = row?.totp_secret_enc ? verifyTotp(openTotp(d.mk, u.id, row.totp_secret_enc), String(req.body?.code ?? ""), Number(row.totp_last_counter)) : null;
     // back to the page that asked for the code (Account, Strategy, Inbox, Data); safeNext keeps it on this site
     const wanted = safeNext(req.body?.next ?? "/account");
-    const next = /^\/(account|strategy|inbox|data)(\/|\?|$)/.test(wanted) ? wanted : "/account";
+    const next = /^\/(account|strategy|inbox|data|publishing)(\/|\?|$)/.test(wanted) ? wanted : "/account";
     if (step === null || !(await sys.query("UPDATE users SET totp_last_counter = $2 WHERE id = $1 AND totp_last_counter < $2", [u.id, step])).rowCount) {
       await audit(sys, { ...who(req), action: "auth.reverify.failed" });
       return reply.redirect("/account/verify?e=1&next=" + encodeURIComponent(next));
