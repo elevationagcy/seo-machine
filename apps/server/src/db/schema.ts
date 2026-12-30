@@ -525,3 +525,103 @@ export const factChecks = pgTable("fact_checks", {
   checkedBy: text("checked_by").notNull(),
   checkedAt: ts("checked_at").notNull().defaultNow(),
 }, (t) => ({ uq: uniqueIndex("fact_checks_uq").on(t.clientId, t.assetId, t.contentSha256) }));
+
+/* ------------------------------------------------------------------ Phase 4: publishing */
+
+/**
+ * Per-domain publishing settings and health (build prompt section 7): the site adapter, velocity
+ * caps, the publish window and the circuit breaker. One row per client; created on first use from
+ * config/owner.yaml (clients[].publishing) and the defaults in src/publish/limits.ts.
+ */
+export const publishSettings = pgTable("publish_settings", {
+  clientId: text("client_id").primaryKey().references(() => clients.id, { onDelete: "cascade" }),
+  adapter: jsonb("adapter").notNull().default({}),            // SiteAdapterConfig (src/publish/types.ts)
+  maxPerDay: integer("max_per_day").notNull().default(2),
+  maxPerWeek: integer("max_per_week").notNull().default(8),
+  windowStartHour: integer("window_start_hour").notNull().default(8),  // local time of the machine's timezone (owner.yaml timezone)
+  windowEndHour: integer("window_end_hour").notNull().default(18),     // exclusive
+  breaker: text("breaker").notNull().default("green"),        // green | tripped
+  breakerAt: ts("breaker_at"),
+  breakerDetail: jsonb("breaker_detail"),                     // { checked, notIndexed, urls: [...] } when tripped; { resumedBy } after a resume
+  firstPublishAt: ts("first_publish_at"),                     // start of "weeks 1-2"
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/**
+ * One attempt to put one approved asset on its site: from preview to live, verified, or rolled back.
+ * Status: preparing | preview_ready | authorized | publishing | published | verified | mismatch |
+ *         failed | cancelled | rolled_back.
+ */
+export const publications = pgTable("publications", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  assetId: text("asset_id").notNull(),
+  kind: text("kind").notNull(),                 // new | improve | rollback
+  countsTowardCaps: boolean("counts_toward_caps").notNull().default(true), // new URLs and improve publishes that change body content
+  status: text("status").notNull().default("preparing"),
+  targetUrl: text("target_url").notNull(),      // the live URL this will have
+  targetPath: text("target_path").notNull(),    // where it lives on the platform (repo file path, post id...)
+  contentSha256: text("content_sha256").notNull(),   // assetContentSha at preview time: the approved text
+  renderedSha256: text("rendered_sha256"),           // SHA-256 of the exact bytes sent to the site
+  draft: jsonb("draft"),                        // connector state: { branch, prNumber, prUrl, headSha, baseSha, files: [...] }
+  previewUrl: text("preview_url"),
+  liveBeforeSha256: text("live_before_sha256"), // hash of what was live when captured (improve); null for a new URL
+  rollbackOf: bigint("rollback_of", { mode: "number" }), // publication this one undoes (kind rollback)
+  canary: boolean("canary").notNull().default(false),
+  error: text("error"),
+  createdBy: text("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  authorizedAt: ts("authorized_at"),
+  publishedAt: ts("published_at"),
+  verifiedAt: ts("verified_at"),
+  result: jsonb("result"),                      // connector result: { mergeSha, ... }
+}, (t) => ({ byClient: index("publications_client_idx").on(t.clientId, t.createdAt), byAsset: index("publications_asset_idx").on(t.clientId, t.assetId), byStatus: index("publications_status_idx").on(t.status) }));
+
+/**
+ * The signed publish authorization of guardrail 3(d): owner, content hash, target URL, 72 hours.
+ * Created only from a human web session with 2FA in the last 12 hours. Used once.
+ */
+export const publishAuthorizations = pgTable("publish_authorizations", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  publicationId: bigint("publication_id", { mode: "number" }).notNull(),
+  assetId: text("asset_id").notNull(),
+  action: text("action").notNull(),             // publish | rollback
+  contentSha256: text("content_sha256").notNull(),
+  renderedSha256: text("rendered_sha256").notNull(),
+  targetUrl: text("target_url").notNull(),
+  draftRef: text("draft_ref").notNull(),        // what the owner looked at (for git: the branch head commit)
+  ownerId: text("owner_id").notNull(),
+  twofaAt: ts("twofa_at").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  expiresAt: ts("expires_at").notNull(),
+  usedAt: ts("used_at"),
+  revokedAt: ts("revoked_at"),
+  revokedReason: text("revoked_reason"),
+  signature: text("signature").notNull(),
+}, (t) => ({ byPublication: index("publish_auth_publication_idx").on(t.clientId, t.publicationId) }));
+
+/** The full before and after of every publish, live edit and rollback (build prompt 8.11). Kept forever. */
+export const revisions = pgTable("revisions", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  publicationId: bigint("publication_id", { mode: "number" }).notNull(),
+  url: text("url").notNull(),
+  path: text("path").notNull(),
+  before: text("before"),                       // null: the file did not exist
+  after: text("after"),                         // null: the file was removed
+  beforeSha256: text("before_sha256"),
+  afterSha256: text("after_sha256"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (t) => ({ byPublication: index("revisions_publication_idx").on(t.clientId, t.publicationId), byUrl: index("revisions_url_idx").on(t.clientId, t.url, t.createdAt) }));
+
+/** Each check of a published URL against its approved version (build prompt 9.5). */
+export const liveChecks = pgTable("live_checks", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  publicationId: bigint("publication_id", { mode: "number" }).notNull(),
+  url: text("url").notNull(),
+  checkedAt: ts("checked_at").notNull().defaultNow(),
+  ok: boolean("ok").notNull(),
+  mismatches: jsonb("mismatches").notNull().default([]), // [{ field, expected, found }]
+}, (t) => ({ byPublication: index("live_checks_publication_idx").on(t.clientId, t.publicationId, t.checkedAt) }));

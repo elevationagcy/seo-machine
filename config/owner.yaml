@@ -74,6 +74,14 @@ clients:
     domain: monetizebrands.com
     platform: netlify                   # owner-stated 16 Dec 2026 (D-017). Netlify publishing is Phase 6 (build prompt 9.2, Git-based sites only); how the site is built (Git repo? generator?) is asked before Phase 4.
     status: active                      # the first and, for now, only client the machine works on
+    publishing:                         # Phase 4a (D-053). The GitHub token is NOT here: the owner stores it over SSH (RUNBOOK, "Phase 4: publishing setup").
+      platform: netlify_git
+      site_origin: https://www.monetizebrands.com   # the apex redirects to www (the site's _redirects file)
+      repo: elevationagcy/monetizebrands-site       # owner-stated 29 Dec 2026
+      production_branch: main                       # owner: "production branch looks like main"; pull request #1 was merged into main
+      netlify_site_name: TODO(owner)                # Netlify > Project configuration > General > Project name (the part before .netlify.app)
+      template_page: service-seo.html               # an existing page whose head, header and footer new pages copy (D-064)
+      redirects_file: _redirects
     authority_tier: TODO(owner)         # new / growing / established
     ymyl: false
     gsc_property: TODO(owner)           # e.g. sc-domain:monetizebrands.com, if a Domain property is verified
